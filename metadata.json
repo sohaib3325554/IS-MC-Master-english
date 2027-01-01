@@ -1,0 +1,6 @@
+{
+  "name": "BacMaster English",
+  "description": "An interactive B2 English learning companion for Algerian Baccalaureate (3AS) students featuring all six curriculum units, custom unit themes, randomized quizzes, definitions, verb tenses, word forms, synonyms and opposites, bilingual EN/AR translations, and unit summaries.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

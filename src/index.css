@@ -1,0 +1,200 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@layer base {
+  :root {
+    --font-display: "Fraunces", Georgia, serif;
+    --font-sans: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+    --font-arabic: "IBM Plex Sans Arabic", system-ui, sans-serif;
+    --font-mono: "IBM Plex Mono", ui-monospace, monospace;
+
+    /* Default unit accent: Ethics in Business (Civic Emerald) */
+    --unit-accent: #0f766e;
+    --unit-accent-hover: #115e59;
+    --unit-accent-soft: #ccfbf1;
+    --unit-accent-tint: rgba(15, 118, 110, 0.08);
+    --unit-accent-border: rgba(15, 118, 110, 0.25);
+    --unit-accent-text: #0f766e;
+    --unit-accent-contrast: #ffffff;
+    --unit-surface-tint: #f0fdfa;
+    --unit-gradient-from: #042f2e;
+    --unit-gradient-to: #134e4a;
+  }
+
+  .dark {
+    --unit-accent: #2dd4bf;
+    --unit-accent-hover: #5eead4;
+    --unit-accent-soft: rgba(45, 212, 191, 0.16);
+    --unit-accent-tint: rgba(45, 212, 191, 0.1);
+    --unit-accent-border: rgba(45, 212, 191, 0.3);
+    --unit-accent-text: #5eead4;
+    --unit-accent-contrast: #042f2e;
+    --unit-surface-tint: rgba(19, 78, 74, 0.2);
+    --unit-gradient-from: #042f2e;
+    --unit-gradient-to: #0b1120;
+  }
+
+  /* Theme 2: Ancient Civilizations (Ochre Amber) */
+  [data-unit-theme="civilizations"] {
+    --unit-accent: #b45309;
+    --unit-accent-hover: #92400e;
+    --unit-accent-soft: #fef3c7;
+    --unit-accent-tint: rgba(180, 83, 9, 0.08);
+    --unit-accent-border: rgba(180, 83, 9, 0.25);
+    --unit-accent-text: #92400e;
+    --unit-accent-contrast: #ffffff;
+    --unit-surface-tint: #fffbeb;
+    --unit-gradient-from: #451a03;
+    --unit-gradient-to: #78350f;
+  }
+  .dark [data-unit-theme="civilizations"] {
+    --unit-accent: #f59e0b;
+    --unit-accent-hover: #fbbf24;
+    --unit-accent-soft: rgba(245, 158, 11, 0.16);
+    --unit-accent-tint: rgba(245, 158, 11, 0.1);
+    --unit-accent-border: rgba(245, 158, 11, 0.32);
+    --unit-accent-text: #fcd34d;
+    --unit-accent-contrast: #451a03;
+    --unit-surface-tint: rgba(120, 53, 15, 0.18);
+    --unit-gradient-from: #451a03;
+    --unit-gradient-to: #0f172a;
+  }
+
+  /* Theme 3: Education in the World (Academic Cobalt) */
+  [data-unit-theme="education"] {
+    --unit-accent: #1d4ed8;
+    --unit-accent-hover: #1e40af;
+    --unit-accent-soft: #dbeafe;
+    --unit-accent-tint: rgba(29, 78, 216, 0.08);
+    --unit-accent-border: rgba(29, 78, 216, 0.25);
+    --unit-accent-text: #1e40af;
+    --unit-accent-contrast: #ffffff;
+    --unit-surface-tint: #eff6ff;
+    --unit-gradient-from: #172554;
+    --unit-gradient-to: #1e3a8a;
+  }
+  .dark [data-unit-theme="education"] {
+    --unit-accent: #60a5fa;
+    --unit-accent-hover: #93c5fd;
+    --unit-accent-soft: rgba(96, 165, 250, 0.16);
+    --unit-accent-tint: rgba(96, 165, 250, 0.1);
+    --unit-accent-border: rgba(96, 165, 250, 0.32);
+    --unit-accent-text: #93c5fd;
+    --unit-accent-contrast: #172554;
+    --unit-surface-tint: rgba(30, 58, 138, 0.2);
+    --unit-gradient-from: #172554;
+    --unit-gradient-to: #0f172a;
+  }
+
+  /* Theme 4: Astronomy & the Solar System (Observatory Indigo) */
+  [data-unit-theme="astronomy"] {
+    --unit-accent: #4338ca;
+    --unit-accent-hover: #3730a3;
+    --unit-accent-soft: #e0e7ff;
+    --unit-accent-tint: rgba(67, 56, 202, 0.08);
+    --unit-accent-border: rgba(67, 56, 202, 0.25);
+    --unit-accent-text: #3730a3;
+    --unit-accent-contrast: #ffffff;
+    --unit-surface-tint: #eef2ff;
+    --unit-gradient-from: #1e1b4b;
+    --unit-gradient-to: #312e81;
+  }
+  .dark [data-unit-theme="astronomy"] {
+    --unit-accent: #818cf8;
+    --unit-accent-hover: #a5b4fc;
+    --unit-accent-soft: rgba(129, 140, 248, 0.16);
+    --unit-accent-tint: rgba(129, 140, 248, 0.1);
+    --unit-accent-border: rgba(129, 140, 248, 0.32);
+    --unit-accent-text: #a5b4fc;
+    --unit-accent-contrast: #1e1b4b;
+    --unit-surface-tint: rgba(49, 46, 129, 0.22);
+    --unit-gradient-from: #1e1b4b;
+    --unit-gradient-to: #0f172a;
+  }
+
+  /* Theme 5: Advertising, Consumers & Safety (Editorial Crimson) */
+  [data-unit-theme="advertising"] {
+    --unit-accent: #be123c;
+    --unit-accent-hover: #9f1239;
+    --unit-accent-soft: #ffe4e6;
+    --unit-accent-tint: rgba(190, 18, 60, 0.08);
+    --unit-accent-border: rgba(190, 18, 60, 0.25);
+    --unit-accent-text: #9f1239;
+    --unit-accent-contrast: #ffffff;
+    --unit-surface-tint: #fff1f2;
+    --unit-gradient-from: #4c0519;
+    --unit-gradient-to: #881337;
+  }
+  .dark [data-unit-theme="advertising"] {
+    --unit-accent: #fb7185;
+    --unit-accent-hover: #fda4af;
+    --unit-accent-soft: rgba(251, 113, 133, 0.16);
+    --unit-accent-tint: rgba(251, 113, 133, 0.1);
+    --unit-accent-border: rgba(251, 113, 133, 0.32);
+    --unit-accent-text: #fda4af;
+    --unit-accent-contrast: #4c0519;
+    --unit-surface-tint: rgba(136, 19, 55, 0.2);
+    --unit-gradient-from: #4c0519;
+    --unit-gradient-to: #0f172a;
+  }
+
+  /* Theme 6: Feelings & Emotions (Botanical Plum) */
+  [data-unit-theme="feelings"] {
+    --unit-accent: #7e22ce;
+    --unit-accent-hover: #6b21a8;
+    --unit-accent-soft: #f3e8ff;
+    --unit-accent-tint: rgba(126, 34, 206, 0.08);
+    --unit-accent-border: rgba(126, 34, 206, 0.25);
+    --unit-accent-text: #6b21a8;
+    --unit-accent-contrast: #ffffff;
+    --unit-surface-tint: #faf5ff;
+    --unit-gradient-from: #3b0764;
+    --unit-gradient-to: #581c87;
+  }
+  .dark [data-unit-theme="feelings"] {
+    --unit-accent: #c084fc;
+    --unit-accent-hover: #d8b4fe;
+    --unit-accent-soft: rgba(192, 132, 252, 0.16);
+    --unit-accent-tint: rgba(192, 132, 252, 0.1);
+    --unit-accent-border: rgba(192, 132, 252, 0.32);
+    --unit-accent-text: #d8b4fe;
+    --unit-accent-contrast: #3b0764;
+    --unit-surface-tint: rgba(88, 28, 135, 0.2);
+    --unit-gradient-from: #3b0764;
+    --unit-gradient-to: #0f172a;
+  }
+
+  body {
+    font-family: var(--font-sans);
+  }
+
+  h1, h2, h3, .font-display {
+    font-family: var(--font-display);
+    text-wrap: balance;
+  }
+
+  .font-arabic {
+    font-family: var(--font-arabic);
+  }
+
+  .font-mono {
+    font-family: var(--font-mono);
+  }
+}
+
+/* Smooth scrollbar hiding for horizontal tab bars */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
