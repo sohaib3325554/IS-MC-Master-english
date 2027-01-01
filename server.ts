@@ -1,6 +1,6 @@
 import 'dotenv/config';
 import express from 'express';
-import type { Request, Response } from 'express';
+import type { NextFunction, Request, Response } from 'express';
 import path from 'node:path';
 import fs from 'node:fs';
 import { GoogleGenAI } from '@google/genai';
@@ -8,16 +8,23 @@ import { GoogleGenAI } from '@google/genai';
 const PORT = Number(process.env.PORT) || 3000;
 const isProduction = process.env.NODE_ENV === 'production';
 
-// Shared server-side Gemini client (never exposed to browser)
+// Cached shared server-side Gemini client (never exposed to browser)
+let cachedClient: GoogleGenAI | null = null;
+let cachedKey = '';
+
 function getGeminiClient(): GoogleGenAI {
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey || apiKey === 'MY_GEMINI_API_KEY') {
     throw new Error('MISSING_GEMINI_API_KEY');
   }
-  return new GoogleGenAI({
-    apiKey,
-    httpOptions: { headers: { 'User-Agent': 'aistudio-build' } },
-  });
+  if (!cachedClient || cachedKey !== apiKey) {
+    cachedClient = new GoogleGenAI({
+      apiKey,
+      httpOptions: { headers: { 'User-Agent': 'aistudio-build' } },
+    });
+    cachedKey = apiKey;
+  }
+  return cachedClient;
 }
 
 interface EvaluateMeaningRequest {
@@ -119,24 +126,45 @@ function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
+const MODEL_TIMEOUT_MS = 20000;
+
+function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error('MODEL_TIMEOUT')), ms);
+    promise.then(
+      (value) => {
+        clearTimeout(timer);
+        resolve(value);
+      },
+      (err) => {
+        clearTimeout(timer);
+        reject(err);
+      }
+    );
+  });
+}
+
 async function callGeminiWithRetry(prompt: string): Promise<string> {
   const ai = getGeminiClient();
   let lastError: unknown;
 
   for (let attempt = 0; attempt < 2; attempt += 1) {
     try {
-      const interaction = await ai.interactions.create({
-        model: 'gemini-helium',
-        system_instruction: SYSTEM_INSTRUCTION,
-        input: prompt,
-        store: false,
-        generation_config: { thinking_level: 'minimal' },
-        response_format: {
-          type: 'text',
-          mime_type: 'application/json',
-          schema: RESPONSE_SCHEMA,
-        },
-      });
+      const interaction = await withTimeout(
+        ai.interactions.create({
+          model: 'gemini-3.5-flash-lite',
+          system_instruction: SYSTEM_INSTRUCTION,
+          input: prompt,
+          store: false,
+          generation_config: { thinking_level: 'minimal' },
+          response_format: {
+            type: 'text',
+            mime_type: 'application/json',
+            schema: RESPONSE_SCHEMA,
+          },
+        }),
+        MODEL_TIMEOUT_MS
+      );
       const text = interaction.output_text?.trim();
       if (!text) {
         throw new Error('EMPTY_MODEL_RESPONSE');
@@ -147,7 +175,7 @@ async function callGeminiWithRetry(prompt: string): Promise<string> {
       const msg = err instanceof Error ? err.message : String(err);
       const isRetryable = /429|500|502|503|504|temporar|overloaded|timeout/i.test(msg);
       if (attempt === 0 && isRetryable) {
-        await sleep(500);
+        await sleep(400);
         continue;
       }
       break;
@@ -155,6 +183,19 @@ async function callGeminiWithRetry(prompt: string): Promise<string> {
   }
 
   throw lastError;
+}
+
+function parseJsonObject(raw: string): Record<string, unknown> {
+  const cleaned = raw.trim();
+  const match =
+    cleaned.match(/```json\s*([\s\S]*?)\s*```/) ||
+    cleaned.match(/(\{[\s\S]*\})/);
+  const candidate = match ? match[1] : cleaned;
+  const parsed = JSON.parse(candidate) as unknown;
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+    throw new Error('INVALID_MODEL_JSON');
+  }
+  return parsed as Record<string, unknown>;
 }
 
 function extractApiError(err: unknown): { status: number; message: string } {
@@ -177,6 +218,12 @@ function extractApiError(err: unknown): { status: number; message: string } {
       message: 'The AI grader is temporarily busy. Please wait a moment and try again.',
     };
   }
+  if (/MODEL_TIMEOUT/i.test(raw)) {
+    return {
+      status: 504,
+      message: 'The AI grader took too long to respond. Please try checking again.',
+    };
+  }
   if (/NOT_FOUND|404/i.test(raw)) {
     return {
       status: 502,
@@ -196,6 +243,18 @@ async function startServer(): Promise<void> {
   app.use((_req, res, next) => {
     res.setHeader('X-Content-Type-Options', 'nosniff');
     next();
+  });
+
+  app.use((err: Error & { status?: number; type?: string }, _req: Request, res: Response, next: NextFunction) => {
+    if (err.type === 'entity.parse.failed' || err.status === 400) {
+      res.status(400).json({ error: 'Invalid JSON request body.' });
+      return;
+    }
+    if (err.type === 'entity.too.large' || err.status === 413) {
+      res.status(413).json({ error: 'Request payload is too large.' });
+      return;
+    }
+    next(err);
   });
 
   app.post('/api/evaluate-meaning', async (req: Request, res: Response) => {
@@ -231,7 +290,7 @@ async function startServer(): Promise<void> {
 
     try {
       const rawJson = await callGeminiWithRetry(promptLines.join('\n'));
-      const parsed = JSON.parse(rawJson) as Record<string, unknown>;
+      const parsed = parseJsonObject(rawJson);
       const accuracy = clampAccuracy(parsed.accuracy);
       const isCorrect = typeof parsed.isCorrect === 'boolean' ? parsed.isCorrect : accuracy >= 65;
 
@@ -251,10 +310,14 @@ async function startServer(): Promise<void> {
           (isCorrect ? 'إجابتك تعبر عن نفس المعنى بشكل صحيح.' : 'إجابتك لا تطابق المعنى المطلوب تماماً.'),
       };
 
-      res.json(payload);
+      if (!res.headersSent) {
+        res.json(payload);
+      }
     } catch (err) {
       const { status, message } = extractApiError(err);
-      res.status(status).json({ error: message });
+      if (!res.headersSent) {
+        res.status(status).json({ error: message });
+      }
     }
   });
 

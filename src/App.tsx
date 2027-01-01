@@ -17,6 +17,10 @@ import {
   saveTheme,
   toggleMasteredWord,
 } from './utils/storage';
+import {
+  loadSoundEffectsEnabled,
+  saveSoundEffectsEnabled,
+} from './utils/feedbackEffects';
 import { Header } from './components/Header';
 import { UnitSelectorStrip } from './components/UnitSelectorStrip';
 import { UnitHero } from './components/UnitHero';
@@ -36,6 +40,7 @@ import { buildUnitReadAloudData } from './utils/unitReadAloudBuilder';
 
 export default function App() {
   const [theme, setTheme] = useState<'light' | 'dark'>(() => loadTheme());
+  const [sfxEnabled, setSfxEnabled] = useState<boolean>(() => loadSoundEffectsEnabled());
   const [activeSection, setActiveSection] = useState<'units' | 'sounds'>('units');
   const [activeUnitId, setActiveUnitId] = useState<UnitId>(() => loadSelectedUnit());
   const [activeTab, setActiveTab] = useState<ModuleTab>('quiz');
@@ -72,6 +77,14 @@ export default function App() {
 
   const handleToggleTheme = () => {
     setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'));
+  };
+
+  const handleToggleSfx = () => {
+    setSfxEnabled((prev) => {
+      const next = !prev;
+      saveSoundEffectsEnabled(next);
+      return next;
+    });
   };
 
   const handleSelectUnit = (unitId: UnitId) => {
@@ -125,8 +138,10 @@ export default function App() {
     >
       <Header
         theme={theme}
+        sfxEnabled={sfxEnabled}
         activeSection={activeSection}
         onToggleTheme={handleToggleTheme}
+        onToggleSfx={handleToggleSfx}
         onSelectUnits={scrollToUnitTabs}
         onSelectEthics={() => {
           handleSelectUnit('ethics');

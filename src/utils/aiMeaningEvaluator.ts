@@ -21,11 +21,24 @@ export interface MeaningEvaluationResult {
 export async function evaluateMeaningWithAI(
   payload: MeaningEvaluationRequest
 ): Promise<MeaningEvaluationResult> {
-  const response = await fetch('/api/evaluate-meaning', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(payload),
-  });
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), 25000);
+  let response: Response;
+  try {
+    response = await fetch('/api/evaluate-meaning', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+      signal: controller.signal,
+    });
+  } catch (err) {
+    if (err instanceof Error && err.name === 'AbortError') {
+      throw new Error('Checking took too long. Please try again.');
+    }
+    throw new Error('Could not reach the grading server. Please check your connection and try again.');
+  } finally {
+    clearTimeout(timeoutId);
+  }
 
   let data: Record<string, unknown> | null = null;
   try {

@@ -1,4 +1,4 @@
-import { FormEvent, useEffect, useState } from 'react';
+import { FormEvent, useEffect, useRef, useState } from 'react';
 import {
   ArrowRight,
   CheckCircle2,
@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import { BacUnit, ExplanationMode, QuizAttempt, QuizCategory, QuizQuestion } from '../../types';
 import { evaluateMeaningWithAI } from '../../utils/aiMeaningEvaluator';
+import { playAnswerSound } from '../../utils/feedbackEffects';
 import { generateRandomizedQuiz } from '../../utils/quizGenerator';
 import {
   buildWrittenHint,
@@ -69,6 +70,13 @@ export function QuizModule({
     }[]
   >([]);
   const [finished, setFinished] = useState<boolean>(false);
+  const requestSeqRef = useRef<number>(0);
+
+  useEffect(() => {
+    return () => {
+      requestSeqRef.current += 1;
+    };
+  }, []);
 
   const assignModes = (list: QuizQuestion[], nextFormat: QuestionFormat): ('mcq' | 'written')[] => {
     if (nextFormat === 'mcq') return list.map(() => 'mcq');
@@ -82,6 +90,7 @@ export function QuizModule({
     nextCount = questionCount,
     nextFormat = format
   ) => {
+    requestSeqRef.current += 1;
     const generated = generateRandomizedQuiz(unit, nextCategory, nextCount);
     setQuestions(generated);
     setQuestionModes(assignModes(generated, nextFormat));
@@ -114,6 +123,7 @@ export function QuizModule({
     if (isAnswered || !currentQuestion) return;
     setSelectedOption(optionIndex);
     const isCorrect = optionIndex === currentQuestion.correctIndex;
+    playAnswerSound(isCorrect);
     if (isCorrect) {
       setScore((s) => s + 1);
       setStreak((st) => st + 1);
@@ -133,6 +143,7 @@ export function QuizModule({
 
   const commitWrittenResult = (res: WrittenCheckResult, rawText: string) => {
     if (!currentQuestion) return;
+    playAnswerSound(res.isCorrect);
     setWrittenResult(res);
     setEvalError(null);
     if (res.isCorrect) {
@@ -228,6 +239,7 @@ export function QuizModule({
     }
 
     // Semantic AI check for definitions & meaning-based answers explained in different words
+    const reqId = ++requestSeqRef.current;
     setIsEvaluating(true);
     setEvalError(null);
     try {
@@ -240,6 +252,7 @@ export function QuizModule({
         expectedAnswer,
         acceptedSynonyms: mergedAccepted,
       });
+      if (reqId !== requestSeqRef.current) return;
       commitWrittenResult(
         {
           isCorrect: aiRes.isCorrect,
@@ -258,16 +271,20 @@ export function QuizModule({
         trimmed
       );
     } catch (err) {
+      if (reqId !== requestSeqRef.current) return;
       setEvalError(
         err instanceof Error ? err.message : 'Could not evaluate your answer right now.'
       );
     } finally {
-      setIsEvaluating(false);
+      if (reqId === requestSeqRef.current) {
+        setIsEvaluating(false);
+      }
     }
   };
 
   const handleRevealWritten = () => {
     if (isAnswered || isEvaluating || !currentQuestion) return;
+    requestSeqRef.current += 1;
     setWrittenResult({
       isCorrect: false,
       status: 'wrong',
@@ -288,6 +305,7 @@ export function QuizModule({
   };
 
   const handleNext = () => {
+    requestSeqRef.current += 1;
     if (currentIndex + 1 >= questions.length) {
       setFinished(true);
       const finalScore = answersLog.filter((a) => a.correct).length;
@@ -665,11 +683,12 @@ export function QuizModule({
                 let style =
                   'border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800/50 text-slate-900 dark:text-slate-100 hover:border-[var(--unit-accent)] hover:bg-[var(--unit-accent-tint)]';
                 if (revealed && isCorrect) {
-                  style =
-                    'border-emerald-600 dark:border-emerald-500 bg-emerald-50 dark:bg-emerald-950/50 text-emerald-950 dark:text-emerald-100';
+                  style = `border-emerald-600 dark:border-emerald-500 bg-emerald-50 dark:bg-emerald-950/50 text-emerald-950 dark:text-emerald-100 ${
+                    isSelected ? 'fx-correct' : ''
+                  }`;
                 } else if (revealed && isSelected && !isCorrect) {
                   style =
-                    'border-rose-600 dark:border-rose-500 bg-rose-50 dark:bg-rose-950/50 text-rose-950 dark:text-rose-100';
+                    'fx-wrong border-rose-600 dark:border-rose-500 bg-rose-50 dark:bg-rose-950/50 text-rose-950 dark:text-rose-100';
                 } else if (revealed) {
                   style =
                     'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/40 text-slate-400 dark:text-slate-500';
@@ -697,10 +716,10 @@ export function QuizModule({
                       </span>
                     </div>
                     {revealed && isCorrect && (
-                      <CheckCircle2 className="h-4 w-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                      <CheckCircle2 className="fx-icon-pop h-4 w-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
                     )}
                     {revealed && isSelected && !isCorrect && (
-                      <XCircle className="h-4 w-4 text-rose-600 dark:text-rose-400 shrink-0" />
+                      <XCircle className="fx-icon-pop h-4 w-4 text-rose-600 dark:text-rose-400 shrink-0" />
                     )}
                   </button>
                 );
@@ -710,7 +729,15 @@ export function QuizModule({
 
           {/* Feedback Panel */}
           {isAnswered && (
-            <div className="rounded-xl border border-slate-200 dark:border-slate-700 bg-[var(--unit-surface-tint)] p-4 sm:p-5 space-y-3">
+            <div
+              className={`rounded-xl border border-slate-200 dark:border-slate-700 bg-[var(--unit-surface-tint)] p-4 sm:p-5 space-y-3 ${
+                (currentMode === 'written'
+                  ? writtenResult?.isCorrect
+                  : selectedOption === currentQuestion.correctIndex)
+                  ? 'fx-correct'
+                  : 'fx-wrong'
+              }`}
+            >
               {currentMode === 'written' && writtenResult ? (
                 <div className="space-y-2.5">
                   <div className="flex flex-wrap items-start justify-between gap-3">

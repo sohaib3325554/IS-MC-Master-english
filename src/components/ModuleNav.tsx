@@ -22,7 +22,7 @@ const TABS: { id: ModuleTab; label: string; icon: typeof Shuffle }[] = [
   { id: 'readaloud', label: 'Read Aloud', icon: Mic },
   { id: 'verbs', label: 'Past Tense', icon: Clock },
   { id: 'wordforms', label: 'Word Forms', icon: Layers },
-  { id: 'affixes', label: 'Prefixes & Affixes', icon: Scissors },
+  { id: 'affixes', label: 'Prefix & Suffix', icon: Scissors },
   { id: 'synant', label: 'Synonyms & Opposites', icon: ArrowLeftRight },
   { id: 'translation', label: 'Translation', icon: Languages },
   { id: 'summary', label: 'Unit Summary', icon: FileText },

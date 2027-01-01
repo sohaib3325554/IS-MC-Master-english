@@ -10,6 +10,7 @@ import {
   XCircle,
 } from 'lucide-react';
 import { BacUnit, ExplanationMode, GrammarRule, ProgressState } from '../../types';
+import { playAnswerSound } from '../../utils/feedbackEffects';
 import { buildGrammarLesson } from '../../utils/grammarTasksGenerator';
 
 function getYouTubeEmbedUrl(url: string): string | null {
@@ -70,11 +71,12 @@ export function SummaryModule({
 
   const handleSelectTaskAnswer = (taskIdx: number, optionIdx: number) => {
     if (!lesson || !activeRule || answers[taskIdx] !== undefined) return;
+    playAnswerSound(lesson.tasks[taskIdx]?.correctIndex === optionIdx);
     const nextAnswers = { ...answers, [taskIdx]: optionIdx };
     setAnswers(nextAnswers);
     const completed = Object.keys(nextAnswers).length;
     const correct = Object.entries(nextAnswers).reduce((sum, [idx, opt]) => {
-      return sum + (lesson.tasks[Number(idx)].correctIndex === opt ? 1 : 0);
+      return sum + (lesson.tasks[Number(idx)]?.correctIndex === opt ? 1 : 0);
     }, 0);
     onRecordGrammarProgress(activeRule.title, completed, correct);
   };
@@ -83,8 +85,9 @@ export function SummaryModule({
   if (activeRule && lesson) {
     const completedCount = Object.keys(answers).length;
     const correctCount = Object.entries(answers).reduce((sum, [idx, opt]) => {
-      return sum + (lesson.tasks[Number(idx)].correctIndex === opt ? 1 : 0);
+      return sum + (lesson.tasks[Number(idx)]?.correctIndex === opt ? 1 : 0);
     }, 0);
+    const embedUrl = activeRule.videoUrl ? getYouTubeEmbedUrl(activeRule.videoUrl) : null;
     const accuracy =
       completedCount > 0 ? Math.round((correctCount / completedCount) * 100) : 0;
 
@@ -127,7 +130,7 @@ export function SummaryModule({
         </div>
 
         {/* YouTube Video Lesson (when provided) */}
-        {activeRule.videoUrl && getYouTubeEmbedUrl(activeRule.videoUrl) && (
+        {activeRule.videoUrl && embedUrl && (
           <section className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-hidden">
             <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-4 border-b border-slate-200 dark:border-slate-800">
               <div className="flex items-center gap-2.5 min-w-0">
@@ -153,7 +156,7 @@ export function SummaryModule({
             </div>
             <div className="aspect-video w-full bg-slate-950">
               <iframe
-                src={getYouTubeEmbedUrl(activeRule.videoUrl)!}
+                src={embedUrl}
                 title={activeRule.videoTitle ?? activeRule.title}
                 className="h-full w-full"
                 allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
@@ -262,7 +265,9 @@ export function SummaryModule({
             return (
               <div
                 key={task.id}
-                className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 space-y-3"
+                className={`rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 space-y-3 ${
+                  answered ? (chosen === task.correctIndex ? 'fx-correct' : 'fx-wrong') : ''
+                }`}
               >
                 <div className="flex items-start justify-between gap-3">
                   <div className="space-y-1">
@@ -283,11 +288,11 @@ export function SummaryModule({
                     >
                       {chosen === task.correctIndex ? (
                         <>
-                          <CheckCircle2 className="h-4 w-4" /> Right
+                          <CheckCircle2 className="fx-icon-pop h-4 w-4" /> Right
                         </>
                       ) : (
                         <>
-                          <XCircle className="h-4 w-4" /> Check
+                          <XCircle className="fx-icon-pop h-4 w-4" /> Check
                         </>
                       )}
                     </span>

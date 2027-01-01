@@ -22,6 +22,7 @@ import {
   UNIT_AFFIX_BREAKDOWNS,
   UNIT_PREFIX_OPPOSITES,
 } from '../../data/affixesData';
+import { playAnswerSound } from '../../utils/feedbackEffects';
 
 interface AffixesModuleProps {
   unit: BacUnit;
@@ -145,6 +146,7 @@ export function AffixesModule({ unit, explanationMode }: AffixesModuleProps) {
     const isCorrect =
       oppInput.trim().toLowerCase().replace(/\s+/g, ' ') ===
       currentOpp.opposite.trim().toLowerCase();
+    playAnswerSound(isCorrect);
     setChecked({ isCorrect });
     setAttempted((a) => a + 1);
     if (isCorrect) setScore((s) => s + 1);
@@ -157,6 +159,7 @@ export function AffixesModule({ unit, explanationMode }: AffixesModuleProps) {
     const rOk = cleanPart(rootInput) === cleanPart(currentSplit.root);
     const sOk = cleanPart(suffixInput) === cleanPart(currentSplit.suffix);
     const isCorrect = pOk && rOk && sOk;
+    playAnswerSound(isCorrect);
     setChecked({ isCorrect });
     setAttempted((a) => a + 1);
     if (isCorrect) setScore((s) => s + 1);
@@ -609,18 +612,22 @@ export function AffixesModule({ unit, explanationMode }: AffixesModuleProps) {
               </form>
 
               {checked && (
-                <div className="rounded-xl border border-slate-200 dark:border-slate-700 bg-[var(--unit-surface-tint)] p-4 sm:p-5 space-y-2.5">
+                <div
+                  className={`rounded-xl border border-slate-200 dark:border-slate-700 bg-[var(--unit-surface-tint)] p-4 sm:p-5 space-y-2.5 ${
+                    checked.isCorrect ? 'fx-correct' : 'fx-wrong'
+                  }`}
+                >
                   <div className="flex items-center gap-2 text-sm font-semibold">
                     {checked.isCorrect ? (
                       <>
-                        <CheckCircle2 className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
+                        <CheckCircle2 className="fx-icon-pop h-4 w-4 text-emerald-600 dark:text-emerald-400" />
                         <span className="text-emerald-800 dark:text-emerald-300">
                           {showAr && !showEn ? 'صحيح!' : 'Right!'}
                         </span>
                       </>
                     ) : (
                       <>
-                        <XCircle className="h-4 w-4 text-rose-600 dark:text-rose-400" />
+                        <XCircle className="fx-icon-pop h-4 w-4 text-rose-600 dark:text-rose-400" />
                         <span className="text-rose-800 dark:text-rose-300">
                           {showAr && !showEn ? 'خطأ' : 'Wrong'}
                         </span>
@@ -756,18 +763,22 @@ export function AffixesModule({ unit, explanationMode }: AffixesModuleProps) {
               </form>
 
               {checked && (
-                <div className="rounded-xl border border-slate-200 dark:border-slate-700 bg-[var(--unit-surface-tint)] p-4 sm:p-5 space-y-3">
+                <div
+                  className={`rounded-xl border border-slate-200 dark:border-slate-700 bg-[var(--unit-surface-tint)] p-4 sm:p-5 space-y-3 ${
+                    checked.isCorrect ? 'fx-correct' : 'fx-wrong'
+                  }`}
+                >
                   <div className="flex items-center gap-2 text-sm font-semibold">
                     {checked.isCorrect ? (
                       <>
-                        <CheckCircle2 className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
+                        <CheckCircle2 className="fx-icon-pop h-4 w-4 text-emerald-600 dark:text-emerald-400" />
                         <span className="text-emerald-800 dark:text-emerald-300">
                           {showAr && !showEn ? 'صحيح!' : 'Right!'}
                         </span>
                       </>
                     ) : (
                       <>
-                        <XCircle className="h-4 w-4 text-rose-600 dark:text-rose-400" />
+                        <XCircle className="fx-icon-pop h-4 w-4 text-rose-600 dark:text-rose-400" />
                         <span className="text-rose-800 dark:text-rose-300">
                           {showAr && !showEn ? 'خطأ' : 'Wrong'}
                         </span>

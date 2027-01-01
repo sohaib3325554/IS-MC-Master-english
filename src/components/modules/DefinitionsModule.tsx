@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Check,
   CheckCircle2,
@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { BacUnit, DefinitionScoreEntry, ExplanationMode, ProgressState } from '../../types';
 import { evaluateMeaningWithAI, MeaningEvaluationResult } from '../../utils/aiMeaningEvaluator';
+import { playAnswerSound } from '../../utils/feedbackEffects';
 
 interface DefinitionsModuleProps {
   unit: BacUnit;
@@ -47,6 +48,13 @@ export function DefinitionsModule({
   const [isEvaluating, setIsEvaluating] = useState(false);
   const [evalError, setEvalError] = useState<string | null>(null);
   const [showHintAr, setShowHintAr] = useState(false);
+  const requestSeqRef = useRef<number>(0);
+
+  useEffect(() => {
+    return () => {
+      requestSeqRef.current += 1;
+    };
+  }, []);
 
   const unitDefScores: Record<string, DefinitionScoreEntry> =
     progress.definitionScores[unit.id] ?? {};
@@ -123,28 +131,37 @@ export function DefinitionsModule({
       setEvalError('Please write an explanation of what this word means first.');
       return;
     }
+    const targetWord = gameWord;
+    const reqId = ++requestSeqRef.current;
     setIsEvaluating(true);
     setEvalError(null);
     try {
       const result = await evaluateMeaningWithAI({
         mode: 'definition',
-        term: gameWord.word,
+        term: targetWord.word,
         userAnswer: trimmed,
-        expectedAnswer: gameWord.definitionEn,
-        acceptedSynonyms: gameWord.synonyms,
+        expectedAnswer: targetWord.definitionEn,
+        acceptedSynonyms: targetWord.synonyms,
       });
+      if (reqId !== requestSeqRef.current) return;
+      playAnswerSound(result.isCorrect);
       setEvaluation(result);
-      onRecordDefinitionScore(gameWord.id, gameWord.word, result.accuracy);
+      onRecordDefinitionScore(targetWord.id, targetWord.word, result.accuracy);
     } catch (err) {
+      if (reqId !== requestSeqRef.current) return;
       setEvalError(
         err instanceof Error ? err.message : 'Could not evaluate your answer right now.'
       );
     } finally {
-      setIsEvaluating(false);
+      if (reqId === requestSeqRef.current) {
+        setIsEvaluating(false);
+      }
     }
   };
 
   const handleNextGameWord = () => {
+    requestSeqRef.current += 1;
+    setIsEvaluating(false);
     setGameIndex((i) => i + 1);
     setUserDefinition('');
     setEvaluation(null);
@@ -153,6 +170,8 @@ export function DefinitionsModule({
   };
 
   const handleReshuffleGame = () => {
+    requestSeqRef.current += 1;
+    setIsEvaluating(false);
     setGameOrder(unit.vocab.map((_, i) => i).sort(() => Math.random() - 0.5));
     setGameIndex(0);
     setUserDefinition('');
@@ -422,7 +441,11 @@ export function DefinitionsModule({
           </form>
 
           {evaluation && (
-            <div className="rounded-xl border border-slate-200 dark:border-slate-700 bg-[var(--unit-surface-tint)] p-5 space-y-4">
+            <div
+              className={`rounded-xl border border-slate-200 dark:border-slate-700 bg-[var(--unit-surface-tint)] p-5 space-y-4 ${
+                evaluation.isCorrect ? 'fx-correct' : 'fx-wrong'
+              }`}
+            >
               <div className="flex flex-wrap items-center justify-between gap-4">
                 <div className="space-y-1">
                   <p className="text-xs font-semibold text-slate-500 dark:text-slate-400">
@@ -436,9 +459,9 @@ export function DefinitionsModule({
                     }`}
                   >
                     {evaluation.isCorrect ? (
-                      <CheckCircle2 className="h-6 w-6 shrink-0" />
+                      <CheckCircle2 className="fx-icon-pop h-6 w-6 shrink-0" />
                     ) : (
-                      <XCircle className="h-6 w-6 shrink-0" />
+                      <XCircle className="fx-icon-pop h-6 w-6 shrink-0" />
                     )}
                     <span>
                       {evaluation.isCorrect

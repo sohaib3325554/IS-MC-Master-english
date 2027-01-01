@@ -10,6 +10,7 @@ import {
 } from 'lucide-react';
 import { SOUND_TOPICS, SoundTopicId } from '../data/soundLabData';
 import { ExplanationMode, ProgressState } from '../types';
+import { playAnswerSound } from '../utils/feedbackEffects';
 import { ReadAloudTest } from './ReadAloudTest';
 
 type ActiveSoundTab = SoundTopicId | 'read_aloud';
@@ -82,7 +83,9 @@ export function SoundLabView({
   const handlePick = (idx: number) => {
     if (picked !== null || !currentQ) return;
     setPicked(idx);
-    if (idx === currentQ.correctIndex) {
+    const isCorrect = idx === currentQ.correctIndex;
+    playAnswerSound(isCorrect);
+    if (isCorrect) {
       setScore((s) => s + 1);
     }
   };
@@ -355,11 +358,12 @@ export function SoundLabView({
               let style =
                 'border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 hover:border-amber-500';
               if (picked !== null && isCorrect) {
-                style =
-                  'border-emerald-600 bg-emerald-50 dark:bg-emerald-950/60 text-emerald-950 dark:text-emerald-100';
+                style = `border-emerald-600 bg-emerald-50 dark:bg-emerald-950/60 text-emerald-950 dark:text-emerald-100 ${
+                  isSelected ? 'fx-correct' : ''
+                }`;
               } else if (picked !== null && isSelected && !isCorrect) {
                 style =
-                  'border-rose-600 bg-rose-50 dark:bg-rose-950/60 text-rose-950 dark:text-rose-100';
+                  'fx-wrong border-rose-600 bg-rose-50 dark:bg-rose-950/60 text-rose-950 dark:text-rose-100';
               }
               return (
                 <button
@@ -371,10 +375,10 @@ export function SoundLabView({
                 >
                   <span>{opt}</span>
                   {picked !== null && isCorrect && (
-                    <CheckCircle2 className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
+                    <CheckCircle2 className="fx-icon-pop h-4 w-4 text-emerald-600 dark:text-emerald-400" />
                   )}
                   {picked !== null && isSelected && !isCorrect && (
-                    <XCircle className="h-4 w-4 text-rose-600 dark:text-rose-400" />
+                    <XCircle className="fx-icon-pop h-4 w-4 text-rose-600 dark:text-rose-400" />
                   )}
                 </button>
               );
@@ -382,7 +386,11 @@ export function SoundLabView({
           </div>
 
           {picked !== null && (
-            <div className="rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/60 p-4 space-y-2 text-sm">
+            <div
+              className={`rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/60 p-4 space-y-2 text-sm ${
+                picked === currentQ.correctIndex ? 'fx-correct' : 'fx-wrong'
+              }`}
+            >
               {showEn && (
                 <p className="text-slate-700 dark:text-slate-200">{currentQ.explanationEn}</p>
               )}

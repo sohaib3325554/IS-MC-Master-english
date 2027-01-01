@@ -1,10 +1,12 @@
 import { useState } from 'react';
-import { Menu, Moon, Sun, X } from 'lucide-react';
+import { Menu, Moon, Sun, Volume2, VolumeX, X } from 'lucide-react';
 
 interface HeaderProps {
   theme: 'light' | 'dark';
+  sfxEnabled: boolean;
   activeSection: 'units' | 'sounds';
   onToggleTheme: () => void;
+  onToggleSfx: () => void;
   onSelectUnits: () => void;
   onSelectEthics: () => void;
   onOpenSoundLab: () => void;
@@ -13,8 +15,10 @@ interface HeaderProps {
 
 export function Header({
   theme,
+  sfxEnabled,
   activeSection,
   onToggleTheme,
+  onToggleSfx,
   onSelectUnits,
   onSelectEthics,
   onOpenSoundLab,
@@ -82,8 +86,22 @@ export function Header({
           </button>
         </nav>
 
-        {/* Zone 3: Theme toggle + mobile menu trigger */}
+        {/* Zone 3: Sound toggle + theme toggle + mobile menu trigger */}
         <div className="flex items-center gap-2 shrink-0">
+          <button
+            type="button"
+            onClick={onToggleSfx}
+            aria-label={sfxEnabled ? 'Mute answer sound effects' : 'Enable answer sound effects'}
+            title={sfxEnabled ? 'Sound effects on' : 'Sound effects muted'}
+            className="inline-flex min-h-[38px] min-w-[38px] items-center justify-center rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:border-slate-300 dark:hover:border-slate-600 transition-colors shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--unit-accent)]"
+          >
+            {sfxEnabled ? (
+              <Volume2 className="h-4 w-4 text-[var(--unit-accent-text)]" />
+            ) : (
+              <VolumeX className="h-4 w-4 text-slate-400" />
+            )}
+          </button>
+
           <button
             type="button"
             onClick={onToggleTheme}
