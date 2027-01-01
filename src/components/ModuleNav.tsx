@@ -1,6 +1,7 @@
 import {
   ArrowLeftRight,
   BookOpenCheck,
+  ClipboardCheck,
   Clock,
   FileText,
   Languages,
@@ -26,6 +27,7 @@ const TABS: { id: ModuleTab; label: string; icon: typeof Shuffle }[] = [
   { id: 'synant', label: 'Synonyms & Opposites', icon: ArrowLeftRight },
   { id: 'translation', label: 'Translation', icon: Languages },
   { id: 'summary', label: 'Unit Summary', icon: FileText },
+  { id: 'exam', label: 'Unit Test (200Q)', icon: ClipboardCheck },
 ];
 
 export function ModuleNav({ activeTab, onSelectTab }: ModuleNavProps) {

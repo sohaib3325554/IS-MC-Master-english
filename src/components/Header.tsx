@@ -4,13 +4,12 @@ import { Menu, Moon, Sun, Volume2, VolumeX, X } from 'lucide-react';
 interface HeaderProps {
   theme: 'light' | 'dark';
   sfxEnabled: boolean;
-  activeSection: 'units' | 'sounds' | 'exam';
+  activeSection: 'units' | 'sounds';
   onToggleTheme: () => void;
   onToggleSfx: () => void;
   onSelectUnits: () => void;
   onSelectEthics: () => void;
   onOpenSoundLab: () => void;
-  onOpenFullExam: () => void;
   onOpenProgress: () => void;
 }
 
@@ -23,7 +22,6 @@ export function Header({
   onSelectUnits,
   onSelectEthics,
   onOpenSoundLab,
-  onOpenFullExam,
   onOpenProgress,
 }: HeaderProps) {
   const [menuOpen, setMenuOpen] = useState(false);
@@ -78,17 +76,6 @@ export function Header({
             }`}
           >
             Sound Lab
-          </button>
-          <button
-            type="button"
-            onClick={onOpenFullExam}
-            className={`whitespace-nowrap shrink-0 cursor-pointer hover:text-slate-900 dark:hover:text-white underline-offset-8 hover:underline transition-colors ${
-              activeSection === 'exam'
-                ? 'text-[var(--unit-accent-text)] underline'
-                : ''
-            }`}
-          >
-            Full Exam
           </button>
           <button
             type="button"
@@ -180,17 +167,6 @@ export function Header({
             }`}
           >
             Sound Lab (Rules &amp; Phonetics)
-          </button>
-          <button
-            type="button"
-            onClick={() => runAndClose(onOpenFullExam)}
-            className={`flex w-full items-center rounded-lg px-3 py-3 text-left text-sm font-semibold cursor-pointer ${
-              activeSection === 'exam'
-                ? 'bg-[var(--unit-accent-soft)] text-[var(--unit-accent-text)]'
-                : 'text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-900'
-            }`}
-          >
-            Full Exam (200 Questions)
           </button>
           <button
             type="button"

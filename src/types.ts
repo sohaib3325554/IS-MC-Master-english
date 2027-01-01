@@ -17,7 +17,8 @@ export type ModuleTab =
   | 'affixes'
   | 'synant'
   | 'translation'
-  | 'summary';
+  | 'summary'
+  | 'exam';
 
 export type PartOfSpeech = 'noun' | 'verb' | 'adjective' | 'adverb' | 'phrase';
 

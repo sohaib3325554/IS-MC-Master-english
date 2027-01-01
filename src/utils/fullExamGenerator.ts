@@ -1,7 +1,5 @@
 import { UNIT_PREFIX_OPPOSITES } from '../data/affixesData';
-import { BAC_UNITS } from '../data';
-import { SOUND_TOPICS } from '../data/soundLabData';
-import { ExplanationMode, QuizQuestion, UnitId } from '../types';
+import { BacUnit, ExplanationMode, QuizQuestion, UnitId } from '../types';
 import { buildGrammarLesson } from './grammarTasksGenerator';
 import { generateRandomizedQuiz } from './quizGenerator';
 
@@ -13,14 +11,13 @@ export type ExamSectionId =
   | 'synant'
   | 'translation'
   | 'context'
-  | 'affixes'
-  | 'sounds';
+  | 'affixes';
 
 export interface ExamQuestion {
   id: string;
   section: ExamSectionId;
   sectionLabel: string;
-  unitId: UnitId | 'sounds';
+  unitId: UnitId;
   unitTitle: string;
   promptEn: string;
   promptHighlight?: string;
@@ -44,64 +41,65 @@ export const EXAM_SECTIONS: Record<ExamSectionId, ExamSectionMeta> = {
     id: 'grammar',
     label: 'Grammar',
     labelAr: 'القواعد',
-    adviceEn: 'Review the Unit Summary grammar rules and practice their 50-task sets (wishes, conditions, tense harmony, passive, reported speech).',
-    adviceAr: 'راجع دروس القواعد في ملخص الوحدة وحل تمارين الـ 50 سؤال (التمني، الشرط، الأزمنة، المبني للمجهول...).',
+    adviceEn:
+      'Review this unit’s grammar rules in the Unit Summary tab and practice their 50-task sets.',
+    adviceAr: 'راجع دروس القواعد في تبويب ملخص الوحدة وحل تمارين الـ 50 سؤال لكل قاعدة.',
   },
   definitions: {
     id: 'definitions',
     label: 'Definitions',
     labelAr: 'التعريفات',
-    adviceEn: 'Revisit the Glossary and play the Definition Game to link each B2 word to its core meaning.',
-    adviceAr: 'راجع قائمة التعريفات والعب لعبة كتابة التعريفات لترسيخ معنى كل كلمة.',
+    adviceEn:
+      'Revisit this unit’s Definitions tab and play the Definition Game to lock in each B2 term.',
+    adviceAr: 'راجع تبويب التعريفات لهذه الوحدة والعب لعبة كتابة التعريفات لترسيخ كل كلمة.',
   },
   verbs: {
     id: 'verbs',
     label: 'Past Tense Verbs',
     labelAr: 'تصريف الأفعال',
-    adviceEn: 'Focus on irregular V2/V3 forms and regular spelling changes in each unit’s Past Tense tab.',
-    adviceAr: 'ركز على الأفعال الشاذة (V2/V3) وتصريفات الماضي في قسم الأفعال.',
+    adviceEn:
+      'Focus on irregular V2/V3 forms and regular spelling changes in this unit’s Past Tense tab.',
+    adviceAr: 'ركز على الأفعال الشاذة (V2/V3) وتصريفات الماضي في تبويب الأفعال لهذه الوحدة.',
   },
   wordforms: {
     id: 'wordforms',
     label: 'Word Forms',
     labelAr: 'عائلة الكلمة',
-    adviceEn: 'Study noun/verb/adjective suffixes carefully so look-alike distractors do not trick you.',
-    adviceAr: 'انتبه للّواحق (الاسم/الفعل/الصفة) حتى لا تخدعك الخيارات المتشابهة.',
+    adviceEn:
+      'Study noun/verb/adjective suffixes carefully in this unit’s Word Forms tab so distractors do not trick you.',
+    adviceAr: 'انتبه للّواحق (الاسم/الفعل/الصفة) في تبويب عائلة الكلمة حتى لا تخدعك الخيارات المتشابهة.',
   },
   synant: {
     id: 'synant',
     label: 'Synonyms & Opposites',
     labelAr: 'المرادفات والأضداد',
-    adviceEn: 'Practice pairing each key word with both its synonym (=) and opposite (≠).',
-    adviceAr: 'تدرب على حفظ المرادفات (=) والأضداد (≠) لكل كلمة أساسية.',
+    adviceEn:
+      'Practice pairing each key word in this unit with both its synonym (=) and opposite (≠).',
+    adviceAr: 'تدرب على حفظ المرادفات (=) والأضداد (≠) لكل كلمة أساسية في هذه الوحدة.',
   },
   translation: {
     id: 'translation',
     label: 'Translation (EN ↔ AR)',
     labelAr: 'الترجمة',
-    adviceEn: 'Review the Translation tab and flashcards in both directions (EN→AR and AR→EN).',
-    adviceAr: 'راجع قسم الترجمة والبطاقات في الاتجاهين (إنجليزي ↔ عربي).',
+    adviceEn:
+      'Review this unit’s Translation tab and flashcards in both directions (EN→AR and AR→EN).',
+    adviceAr: 'راجع تبويب الترجمة والبطاقات في الاتجاهين (إنجليزي ↔ عربي) لهذه الوحدة.',
   },
   context: {
     id: 'context',
     label: 'Gap Fill (Context)',
     labelAr: 'ملء الفراغات',
-    adviceEn: 'Read the full sentence clues before choosing which unit term fits grammatically and logically.',
-    adviceAr: 'اقرأ الجملة كاملة لفهم السياق قبل اختيار الكلمة المناسبة.',
+    adviceEn:
+      'Read the full sentence clues before choosing which word from this unit fits grammatically and logically.',
+    adviceAr: 'اقرأ الجملة كاملة لفهم السياق قبل اختيار الكلمة المناسبة من مفردات الوحدة.',
   },
   affixes: {
     id: 'affixes',
     label: 'Prefix & Suffix',
     labelAr: 'السابقة واللاحقة',
-    adviceEn: 'Memorize negative prefix rules (un-, in-, im-, il-, ir-, dis-, mis-, non-) in the Prefix & Suffix tab.',
-    adviceAr: 'راجع قواعد البادئات السالبة (un-, in-, im-, il-, ir-, dis-...) في قسم Prefix & Suffix.',
-  },
-  sounds: {
-    id: 'sounds',
-    label: 'Sound Rules',
-    labelAr: 'قواعد النطق',
-    adviceEn: 'Spend time in the Sound Lab revising Final -ed, Final -s, Word Stress, Silent Letters, and Intonation.',
-    adviceAr: 'راجع قواعد النطق في مختبر الأصوات (Final -ed / Final -s / التشديد / الحروف الصامتة).',
+    adviceEn:
+      'Memorize the negative prefix rules (un-, in-, im-, il-, ir-, dis-, mis-, non-) in this unit’s Prefix & Suffix tab.',
+    adviceAr: 'راجع قواعد البادئات السالبة (un-, in-, im-, il-, ir-, dis-...) في تبويب Prefix & Suffix.',
   },
 };
 
@@ -111,7 +109,18 @@ export const EXAM_DURATION_OPTIONS = [
   { id: '90m', label: '1h 30 min', subtitle: 'Full Exam Pace', seconds: 90 * 60 },
 ] as const;
 
-export const FULL_EXAM_TOTAL = 200;
+export const UNIT_EXAM_TOTAL = 200;
+
+const BASE_QUOTAS: Record<ExamSectionId, number> = {
+  grammar: 56,
+  definitions: 28,
+  verbs: 26,
+  wordforms: 26,
+  synant: 16,
+  translation: 24,
+  context: 12,
+  affixes: 12,
+};
 
 function shuffle<T>(items: T[]): T[] {
   const arr = [...items];
@@ -122,136 +131,117 @@ function shuffle<T>(items: T[]): T[] {
   return arr;
 }
 
-function buildPrefixExamQuestions(): ExamQuestion[] {
+function buildUnitPrefixQuestions(unit: BacUnit): ExamQuestion[] {
   const pool: ExamQuestion[] = [];
   const commonPrefixes = ['un-', 'in-', 'im-', 'il-', 'ir-', 'dis-', 'mis-', 'non-'];
+  const list = UNIT_PREFIX_OPPOSITES[unit.id] ?? [];
 
-  for (const unit of BAC_UNITS) {
-    const list = UNIT_PREFIX_OPPOSITES[unit.id] ?? [];
-    for (const item of list) {
-      const cleanRoot = item.word.trim();
-      const distractorPrefixes = shuffle(
-        commonPrefixes.filter((p) => p !== item.prefix)
-      ).slice(0, 3);
-      const distractors = distractorPrefixes.map((p) => `${p.replace(/-$/, '')}${cleanRoot}`);
-      const options = shuffle([item.opposite, ...distractors]);
+  for (const item of list) {
+    const cleanRoot = item.word.trim();
+    const distractorPrefixes = shuffle(
+      commonPrefixes.filter((p) => p !== item.prefix)
+    ).slice(0, 3);
+    const distractors = distractorPrefixes.map((p) => `${p.replace(/-$/, '')}${cleanRoot}`);
+    const options = shuffle([item.opposite, ...distractors]);
+    pool.push({
+      id: `exam-affix-${unit.id}-${item.id}`,
+      section: 'affixes',
+      sectionLabel: 'Prefix & Suffix',
+      unitId: unit.id,
+      unitTitle: unit.title,
+      promptEn: `Choose the correct OPPOSITE of "${item.word}" keeping the same root:`,
+      promptHighlight: `${item.word} → Opposite (prefix)`,
+      promptAr: `اختر ضد كلمة "${item.word}" (${item.meaningAr}) بنفس الجذر:`,
+      options,
+      correctIndex: options.indexOf(item.opposite),
+      explanationEn: `${item.word} → ${item.opposite} (prefix "${item.prefix}"). ${item.ruleHintEn}`,
+      explanationAr: `${item.word} (${item.meaningAr}) ≠ ${item.opposite} (${item.oppositeMeaningAr}). ${item.ruleHintAr}`,
+    });
+  }
+  return shuffle(pool);
+}
+
+function buildUnitGrammarQuestions(unit: BacUnit): ExamQuestion[] {
+  const pool: ExamQuestion[] = [];
+  for (const rule of unit.summary.grammarRules) {
+    const lesson = buildGrammarLesson(rule, unit);
+    // Keep all generated tasks in the unit pool so smaller units can draw plenty of unique grammar items
+    const picked = shuffle(lesson.tasks);
+    for (const task of picked) {
       pool.push({
-        id: `exam-affix-${unit.id}-${item.id}`,
-        section: 'affixes',
-        sectionLabel: 'Prefix & Suffix',
+        id: `exam-gram-${unit.id}-${task.id}`,
+        section: 'grammar',
+        sectionLabel: 'Grammar',
         unitId: unit.id,
         unitTitle: unit.title,
-        promptEn: `Choose the correct OPPOSITE of "${item.word}" keeping the same root:`,
-        promptHighlight: `${item.word} → Opposite (prefix)`,
-        promptAr: `اختر ضد كلمة "${item.word}" (${item.meaningAr}) بنفس الجذر:`,
-        options,
-        correctIndex: options.indexOf(item.opposite),
-        explanationEn: `${item.word} → ${item.opposite} (prefix "${item.prefix}"). ${item.ruleHintEn}`,
-        explanationAr: `${item.word} (${item.meaningAr}) ≠ ${item.opposite} (${item.oppositeMeaningAr}). ${item.ruleHintAr}`,
+        promptEn: `${rule.title} — ${task.promptEn}`,
+        promptHighlight: task.sentence,
+        promptAr: rule.pattern,
+        options: task.options,
+        correctIndex: task.correctIndex,
+        explanationEn: task.explanationEn,
+        explanationAr: task.explanationAr,
       });
     }
   }
+  // Interleave rules evenly by shuffling final pool
   return shuffle(pool);
 }
 
-function buildSoundExamQuestions(): ExamQuestion[] {
-  const pool: ExamQuestion[] = [];
-  for (const topic of SOUND_TOPICS) {
-    for (const q of topic.questions) {
-      pool.push({
-        id: `exam-sound-${topic.id}-${q.id}`,
-        section: 'sounds',
-        sectionLabel: 'Sound Rules',
-        unitId: 'sounds',
-        unitTitle: 'Sound Lab',
-        promptEn: q.prompt,
-        promptHighlight: q.target,
-        promptAr: topic.titleAr,
-        options: q.options,
-        correctIndex: q.correctIndex,
-        explanationEn: q.explanationEn,
-        explanationAr: q.explanationAr,
-      });
-    }
-  }
-  return shuffle(pool);
-}
-
-function buildGrammarExamQuestions(): ExamQuestion[] {
-  const pool: ExamQuestion[] = [];
-  for (const unit of BAC_UNITS) {
-    for (const rule of unit.summary.grammarRules) {
-      const lesson = buildGrammarLesson(rule, unit);
-      // Sample up to 6 unique tasks per grammar rule so all rules across all units are represented
-      const picked = shuffle(lesson.tasks).slice(0, 6);
-      for (const task of picked) {
-        pool.push({
-          id: `exam-gram-${unit.id}-${task.id}`,
-          section: 'grammar',
-          sectionLabel: 'Grammar',
-          unitId: unit.id,
-          unitTitle: unit.title,
-          promptEn: `${rule.title} — ${task.promptEn}`,
-          promptHighlight: task.sentence,
-          promptAr: rule.pattern,
-          options: task.options,
-          correctIndex: task.correctIndex,
-          explanationEn: task.explanationEn,
-          explanationAr: task.explanationAr,
-        });
-      }
-    }
-  }
-  return shuffle(pool);
-}
-
-function mapQuizQuestions(
-  section: Exclude<ExamSectionId, 'grammar' | 'affixes' | 'sounds'>,
-  perUnitMax: number
+function mapUnitQuizQuestions(
+  unit: BacUnit,
+  section: Exclude<ExamSectionId, 'grammar' | 'affixes'>,
+  maxCount: number
 ): ExamQuestion[] {
-  const pool: ExamQuestion[] = [];
-  for (const unit of BAC_UNITS) {
-    const generated: QuizQuestion[] = generateRandomizedQuiz(unit, section, perUnitMax);
-    for (const q of generated) {
-      pool.push({
-        id: `exam-${section}-${unit.id}-${q.id}`,
-        section,
-        sectionLabel: EXAM_SECTIONS[section].label,
-        unitId: unit.id,
-        unitTitle: unit.title,
-        promptEn: q.promptEn,
-        promptHighlight: q.promptHighlight,
-        promptAr: q.promptAr,
-        options: q.options,
-        correctIndex: q.correctIndex,
-        explanationEn: q.explanationEn,
-        explanationAr: q.explanationAr,
-      });
-    }
-  }
-  return shuffle(pool);
+  const generated: QuizQuestion[] = generateRandomizedQuiz(unit, section, maxCount);
+  return shuffle(
+    generated.map((q) => ({
+      id: `exam-${section}-${unit.id}-${q.id}`,
+      section,
+      sectionLabel: EXAM_SECTIONS[section].label,
+      unitId: unit.id,
+      unitTitle: unit.title,
+      promptEn: q.promptEn,
+      promptHighlight: q.promptHighlight,
+      promptAr: q.promptAr,
+      options: q.options,
+      correctIndex: q.correctIndex,
+      explanationEn: q.explanationEn,
+      explanationAr: q.explanationAr,
+    }))
+  );
 }
 
-export function generateFullExam(): ExamQuestion[] {
-  // Balanced quotas across EVERY module, grammar, affixes, and sound lab = 200 questions
-  const buckets: { quota: number; items: ExamQuestion[] }[] = [
-    { quota: 44, items: buildGrammarExamQuestions() },
-    { quota: 28, items: mapQuizQuestions('definitions', 12) },
-    { quota: 24, items: mapQuizQuestions('verbs', 10) },
-    { quota: 24, items: mapQuizQuestions('wordforms', 10) },
-    { quota: 20, items: mapQuizQuestions('synant', 9) },
-    { quota: 20, items: mapQuizQuestions('translation', 9) },
-    { quota: 16, items: mapQuizQuestions('context', 8) },
-    { quota: 12, items: buildPrefixExamQuestions() },
-    { quota: 12, items: buildSoundExamQuestions() },
+function assembleUnitExam(unit: BacUnit): ExamQuestion[] {
+  const sectionOrder: ExamSectionId[] = [
+    'grammar',
+    'definitions',
+    'verbs',
+    'wordforms',
+    'synant',
+    'translation',
+    'context',
+    'affixes',
+  ];
+
+  const buckets: { section: ExamSectionId; quota: number; items: ExamQuestion[] }[] = [
+    { section: 'grammar', quota: BASE_QUOTAS.grammar, items: buildUnitGrammarQuestions(unit) },
+    { section: 'definitions', quota: BASE_QUOTAS.definitions, items: mapUnitQuizQuestions(unit, 'definitions', 200) },
+    { section: 'verbs', quota: BASE_QUOTAS.verbs, items: mapUnitQuizQuestions(unit, 'verbs', 200) },
+    { section: 'wordforms', quota: BASE_QUOTAS.wordforms, items: mapUnitQuizQuestions(unit, 'wordforms', 200) },
+    { section: 'synant', quota: BASE_QUOTAS.synant, items: mapUnitQuizQuestions(unit, 'synant', 200) },
+    { section: 'translation', quota: BASE_QUOTAS.translation, items: mapUnitQuizQuestions(unit, 'translation', 200) },
+    { section: 'context', quota: BASE_QUOTAS.context, items: mapUnitQuizQuestions(unit, 'context', 200) },
+    { section: 'affixes', quota: BASE_QUOTAS.affixes, items: buildUnitPrefixQuestions(unit) },
   ];
 
   const chosen: ExamQuestion[] = [];
   const usedKeys = new Set<string>();
-  const overflow: ExamQuestion[] = [];
+  const overflowBySection = new Map<ExamSectionId, ExamQuestion[]>();
 
   for (const bucket of buckets) {
     let added = 0;
+    const extra: ExamQuestion[] = [];
     for (const item of bucket.items) {
       const dedupeKey = `${item.section}|${item.promptHighlight ?? item.promptEn}|${item.options[item.correctIndex] ?? ''}`;
       if (usedKeys.has(dedupeKey)) continue;
@@ -260,21 +250,112 @@ export function generateFullExam(): ExamQuestion[] {
         usedKeys.add(dedupeKey);
         added += 1;
       } else {
-        overflow.push(item);
+        extra.push(item);
+      }
+    }
+    overflowBySection.set(bucket.section, extra);
+  }
+
+  // Round-robin overflow top-up across sections inside this SAME unit so smaller units hit exactly 200 uniquely
+  const cursors = new Map<ExamSectionId, number>(sectionOrder.map((s) => [s, 0]));
+  let progressed = true;
+  while (chosen.length < UNIT_EXAM_TOTAL && progressed) {
+    progressed = false;
+    for (const section of sectionOrder) {
+      if (chosen.length >= UNIT_EXAM_TOTAL) break;
+      const list = overflowBySection.get(section) ?? [];
+      let idx = cursors.get(section) ?? 0;
+      while (idx < list.length) {
+        const candidate = list[idx++];
+        const dedupeKey = `${candidate.section}|${candidate.promptHighlight ?? candidate.promptEn}|${candidate.options[candidate.correctIndex] ?? ''}`;
+        if (!usedKeys.has(dedupeKey)) {
+          chosen.push(candidate);
+          usedKeys.add(dedupeKey);
+          progressed = true;
+          break;
+        }
+      }
+      cursors.set(section, idx);
+    }
+  }
+
+  return shuffle(chosen).slice(0, UNIT_EXAM_TOTAL);
+}
+
+export function generateUnitExam(unit: BacUnit): ExamQuestion[] {
+  return assembleUnitExam(unit);
+}
+
+export function getUnitExamBlueprint(
+  unit: BacUnit
+): { id: ExamSectionId; label: string; count: number }[] {
+  // Deterministic preview reflecting the unit's actual available section capacities summing to 200
+  const caps: Record<ExamSectionId, number> = {
+    grammar: unit.summary.grammarRules.reduce(
+      (sum, rule) => sum + buildGrammarLesson(rule, unit).tasks.length,
+      0
+    ),
+    definitions: unit.vocab.length * 2,
+    verbs:
+      unit.verbs.length +
+      unit.verbs.filter((v) => !v.regular || v.base.length > 4).slice(0, 20).length,
+    wordforms: unit.wordForms.reduce((sum, wf) => {
+      let c = 0;
+      if (wf.noun.split('/')[0].trim() && wf.noun.split('/')[0].trim() !== '—') c++;
+      if (wf.verb.split('/')[0].trim() && wf.verb.split('/')[0].trim() !== '—') c++;
+      if (wf.adjective.split('/')[0].trim() && wf.adjective.split('/')[0].trim() !== '—') c++;
+      return sum + c;
+    }, 0),
+    synant: unit.synAnts.reduce(
+      (sum, s) => sum + (s.synonyms.length > 0 ? 1 : 0) + (s.opposites.length > 0 ? 1 : 0),
+      0
+    ),
+    translation: unit.vocab.length * 2,
+    context: unit.vocab.filter((v) => {
+      const escaped = v.word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      return new RegExp(`\\b${escaped}\\b`, 'i').test(v.exampleEn);
+    }).length,
+    affixes: (UNIT_PREFIX_OPPOSITES[unit.id] ?? []).length,
+  };
+
+  const order: ExamSectionId[] = [
+    'grammar',
+    'definitions',
+    'verbs',
+    'wordforms',
+    'synant',
+    'translation',
+    'context',
+    'affixes',
+  ];
+
+  const counts = new Map<ExamSectionId, number>();
+  let total = 0;
+  for (const id of order) {
+    const take = Math.min(BASE_QUOTAS[id], caps[id]);
+    counts.set(id, take);
+    total += take;
+  }
+
+  let progressed = true;
+  while (total < UNIT_EXAM_TOTAL && progressed) {
+    progressed = false;
+    for (const id of order) {
+      if (total >= UNIT_EXAM_TOTAL) break;
+      const current = counts.get(id) ?? 0;
+      if (current < caps[id]) {
+        counts.set(id, current + 1);
+        total += 1;
+        progressed = true;
       }
     }
   }
 
-  // Top up cleanly to exactly 200 if any bucket came up short
-  for (const extra of shuffle(overflow)) {
-    if (chosen.length >= FULL_EXAM_TOTAL) break;
-    const dedupeKey = `${extra.section}|${extra.promptHighlight ?? extra.promptEn}|${extra.options[extra.correctIndex] ?? ''}`;
-    if (usedKeys.has(dedupeKey)) continue;
-    chosen.push(extra);
-    usedKeys.add(dedupeKey);
-  }
-
-  return shuffle(chosen).slice(0, FULL_EXAM_TOTAL);
+  return order.map((id) => ({
+    id,
+    label: EXAM_SECTIONS[id].label,
+    count: counts.get(id) ?? 0,
+  }));
 }
 
 export interface SectionResult {
@@ -290,17 +371,9 @@ export interface SectionResult {
   adviceAr: string;
 }
 
-export interface UnitResult {
-  unitId: UnitId | 'sounds';
-  title: string;
-  total: number;
-  correct: number;
-  wrong: number;
-  unanswered: number;
-  percentage: number;
-}
-
 export interface ExamReport {
+  unitId: UnitId;
+  unitTitle: string;
   total: number;
   correct: number;
   wrong: number;
@@ -313,12 +386,11 @@ export interface ExamReport {
   durationSeconds: number;
   timedOut: boolean;
   sections: SectionResult[];
-  units: UnitResult[];
   weakSections: SectionResult[];
-  weakUnits: UnitResult[];
 }
 
 export function computeExamReport(
+  unit: BacUnit,
   questions: ExamQuestion[],
   answers: Record<string, number>,
   durationSeconds: number,
@@ -326,7 +398,6 @@ export function computeExamReport(
   timedOut: boolean
 ): ExamReport {
   const secMap = new Map<ExamSectionId, SectionResult>();
-  const unitMap = new Map<UnitId | 'sounds', UnitResult>();
 
   let correct = 0;
   let wrong = 0;
@@ -362,37 +433,12 @@ export function computeExamReport(
     if (!isAnswered) sec.unanswered += 1;
     else if (isCorrect) sec.correct += 1;
     else sec.wrong += 1;
-
-    let unit = unitMap.get(q.unitId);
-    if (!unit) {
-      unit = {
-        unitId: q.unitId,
-        title: q.unitTitle,
-        total: 0,
-        correct: 0,
-        wrong: 0,
-        unanswered: 0,
-        percentage: 0,
-      };
-      unitMap.set(q.unitId, unit);
-    }
-    unit.total += 1;
-    if (!isAnswered) unit.unanswered += 1;
-    else if (isCorrect) unit.correct += 1;
-    else unit.wrong += 1;
   }
 
   const sections = Array.from(secMap.values())
     .map((s) => ({
       ...s,
       percentage: Math.round((s.correct / Math.max(s.total, 1)) * 100),
-    }))
-    .sort((a, b) => a.percentage - b.percentage);
-
-  const units = Array.from(unitMap.values())
-    .map((u) => ({
-      ...u,
-      percentage: Math.round((u.correct / Math.max(u.total, 1)) * 100),
     }))
     .sort((a, b) => a.percentage - b.percentage);
 
@@ -417,6 +463,8 @@ export function computeExamReport(
   }
 
   return {
+    unitId: unit.id,
+    unitTitle: unit.title,
     total,
     correct,
     wrong,
@@ -429,9 +477,7 @@ export function computeExamReport(
     durationSeconds,
     timedOut,
     sections,
-    units,
     weakSections: sections.filter((s) => s.percentage < 65),
-    weakUnits: units.filter((u) => u.percentage < 65),
   };
 }
 

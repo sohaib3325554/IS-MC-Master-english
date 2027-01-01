@@ -10,29 +10,31 @@ import {
   X,
   XCircle,
 } from 'lucide-react';
-import { ExplanationMode } from '../types';
+import { BacUnit, ExplanationMode } from '../types';
 import {
   computeExamReport,
   EXAM_DURATION_OPTIONS,
   ExamQuestion,
   ExamReport,
   formatExamTime,
-  FULL_EXAM_TOTAL,
-  generateFullExam,
+  generateUnitExam,
+  getUnitExamBlueprint,
   showExamArabic,
   showExamEnglish,
+  UNIT_EXAM_TOTAL,
 } from '../utils/fullExamGenerator';
 import { isArabicText } from '../utils/writtenAnswerChecker';
 
 interface FullExamViewProps {
+  unit: BacUnit;
   explanationMode: ExplanationMode;
-  onBackToUnits: () => void;
+  onBackToUnit: () => void;
 }
 
 type ExamPhase = 'setup' | 'active' | 'finished';
 type ReviewFilter = 'wrong' | 'unanswered' | 'all';
 
-export function FullExamView({ explanationMode, onBackToUnits }: FullExamViewProps) {
+export function FullExamView({ unit, explanationMode, onBackToUnit }: FullExamViewProps) {
   const [phase, setPhase] = useState<ExamPhase>('setup');
   const [selectedDuration, setSelectedDuration] = useState<number>(60 * 60); // default 1 hour
   const [questions, setQuestions] = useState<ExamQuestion[]>([]);
@@ -68,6 +70,7 @@ export function FullExamView({ explanationMode, onBackToUnits }: FullExamViewPro
       Math.round((Date.now() - startTimeRef.current) / 1000)
     );
     const computed = computeExamReport(
+      unit,
       questionsRef.current,
       answersRef.current,
       durationRef.current,
@@ -96,7 +99,7 @@ export function FullExamView({ explanationMode, onBackToUnits }: FullExamViewPro
   }, [phase]);
 
   const handleStartExam = () => {
-    const generated = generateFullExam();
+    const generated = generateUnitExam(unit);
     questionsRef.current = generated;
     answersRef.current = {};
     durationRef.current = selectedDuration;
@@ -128,6 +131,7 @@ export function FullExamView({ explanationMode, onBackToUnits }: FullExamViewPro
   const currentQuestion = questions[currentIndex];
   const isLowTime = remainingSeconds <= 5 * 60 && remainingSeconds > 60;
   const isCriticalTime = remainingSeconds <= 60;
+  const blueprint = useMemo(() => getUnitExamBlueprint(unit), [unit]);
 
   const filteredReviewItems = useMemo(() => {
     if (phase !== 'finished') return [];
@@ -149,29 +153,20 @@ export function FullExamView({ explanationMode, onBackToUnits }: FullExamViewPro
   // Phase 1: Exam Setup
   if (phase === 'setup') {
     return (
-      <main className="mx-auto max-w-4xl px-4 sm:px-6 lg:px-8 py-8 sm:py-12 pb-20 space-y-8">
-        <button
-          type="button"
-          onClick={onBackToUnits}
-          className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--unit-accent-text)] hover:underline cursor-pointer"
-        >
-          <ArrowLeft className="h-3.5 w-3.5" />
-          <span>Back to Units</span>
-        </button>
-
+      <div className="mx-auto max-w-4xl py-2 sm:py-4 pb-8 space-y-6">
         <section className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 sm:p-10 space-y-7">
           <div className="space-y-2 border-b border-slate-200 dark:border-slate-800 pb-6">
             <p className="text-xs font-semibold uppercase tracking-wider text-[var(--unit-accent-text)]">
-              Comprehensive Mock Exam · 3AS Scientific Stream
+              Unit {unit.order} Mock Exam · {unit.title}
             </p>
-            <h1 className="font-display text-3xl sm:text-4xl font-semibold text-slate-900 dark:text-slate-50">
-              200-Question Full Test
-            </h1>
+            <h2 className="font-display text-3xl sm:text-4xl font-semibold text-slate-900 dark:text-slate-50">
+              {unit.title} — {UNIT_EXAM_TOTAL}-Question Test
+            </h2>
             {showEn && (
               <p className="text-sm sm:text-base text-slate-600 dark:text-slate-400 leading-relaxed">
-                A complete timed exam covering all 4 scientific units, grammar lessons, definitions,
-                past tense verbs, word forms, synonyms &amp; opposites, translation, gap fill,
-                prefix &amp; suffix, and sound rules.
+                A dedicated timed exam covering everything inside <strong>{unit.title}</strong>:
+                grammar rules, definitions, past tense verbs, word forms, synonyms &amp; opposites,
+                translation, gap fill, and prefix &amp; suffix.
               </p>
             )}
             {showAr && (
@@ -179,31 +174,23 @@ export function FullExamView({ explanationMode, onBackToUnits }: FullExamViewPro
                 className="font-arabic text-sm sm:text-base text-slate-700 dark:text-slate-300 leading-relaxed"
                 dir="rtl"
               >
-                امتحان شامل من 200 سؤال يجمع كل الوحدات العلمية والقواعد والمفردات والأفعال والسوابق واللواحق والنطق. لا تظهر الإجابات الصحيحة إلا في النهاية مع العلامة من 20 وتحليل نقاط الضعف.
+                امتحان خاص بوحدة «{unit.titleAr}» يتكون من 200 سؤال يشمل قواعد الوحدة ومفرداتها وتعريفاتها وأفعالها والسوابق واللواحق. لا تظهر الإجابات الصحيحة إلا في النهاية مع العلامة من 20 وتحليل نقاط الضعف.
               </p>
             )}
           </div>
 
-          {/* Exam Blueprint */}
-          <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 text-xs">
-            {[
-              { label: 'Grammar', count: '44Q' },
-              { label: 'Definitions', count: '28Q' },
-              { label: 'Past Tense Verbs', count: '24Q' },
-              { label: 'Word Forms', count: '24Q' },
-              { label: 'Synonyms & Opposites', count: '20Q' },
-              { label: 'Translation EN↔AR', count: '20Q' },
-              { label: 'Gap Fill (Context)', count: '16Q' },
-              { label: 'Prefix & Suffix', count: '12Q' },
-              { label: 'Sound Rules', count: '12Q' },
-            ].map((item) => (
+          {/* Dynamic Unit Exam Blueprint */}
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
+            {blueprint.map((item) => (
               <div
-                key={item.label}
+                key={item.id}
                 className="flex items-center justify-between rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/50 px-3.5 py-2.5"
               >
-                <span className="font-medium text-slate-700 dark:text-slate-200">{item.label}</span>
-                <span className="font-mono font-semibold text-[var(--unit-accent-text)]">
-                  {item.count}
+                <span className="font-medium text-slate-700 dark:text-slate-200 truncate pr-2">
+                  {item.label}
+                </span>
+                <span className="font-mono font-semibold text-[var(--unit-accent-text)] shrink-0">
+                  {item.count}Q
                 </span>
               </div>
             ))}
@@ -264,12 +251,12 @@ export function FullExamView({ explanationMode, onBackToUnits }: FullExamViewPro
               onClick={handleStartExam}
               className="inline-flex min-h-[48px] items-center justify-center gap-2 rounded-xl bg-[var(--unit-accent)] px-7 py-3 text-sm font-semibold text-[var(--unit-accent-contrast)] hover:bg-[var(--unit-accent-hover)] transition-colors cursor-pointer"
             >
-              <span>Start {FULL_EXAM_TOTAL}-Question Exam</span>
+              <span>Start {UNIT_EXAM_TOTAL}-Question Test</span>
               <ArrowRight className="h-4 w-4" />
             </button>
           </div>
         </section>
-      </main>
+      </div>
     );
   }
 
@@ -277,7 +264,7 @@ export function FullExamView({ explanationMode, onBackToUnits }: FullExamViewPro
   if (phase === 'active' && currentQuestion) {
     const unansweredCount = questions.length - answeredCount;
     return (
-      <main className="mx-auto max-w-4xl px-3 sm:px-6 lg:px-8 py-5 sm:py-8 pb-20 space-y-5">
+      <div className="mx-auto max-w-4xl py-2 sm:py-4 pb-10 space-y-5">
         {/* Sticky Timer & Progress Header */}
         <div className="sticky top-16 z-30 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md px-4 py-3 sm:px-5 sm:py-3.5 shadow-sm">
           <div className="flex flex-wrap items-center justify-between gap-3">
@@ -507,7 +494,7 @@ export function FullExamView({ explanationMode, onBackToUnits }: FullExamViewPro
             </div>
           </div>
         )}
-      </main>
+      </div>
     );
   }
 
@@ -518,17 +505,17 @@ export function FullExamView({ explanationMode, onBackToUnits }: FullExamViewPro
       report.weakSections.length > 0 ? report.weakSections : report.sections.slice(0, 2);
 
     return (
-      <main className="mx-auto max-w-5xl px-3 sm:px-6 lg:px-8 py-6 sm:py-10 pb-20 space-y-6 sm:space-y-8">
+      <div className="mx-auto max-w-5xl py-2 sm:py-4 pb-10 space-y-6 sm:space-y-8">
         {/* Final Mark Hero Card */}
         <section className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 sm:p-8 space-y-6">
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-5 border-b border-slate-200 dark:border-slate-800 pb-6">
             <div className="space-y-1.5">
               <p className="text-xs font-semibold uppercase tracking-wider text-[var(--unit-accent-text)]">
-                {report.timedOut ? 'Time Ended · Final Result' : 'Exam Complete · Final Result'}
+                {report.unitTitle} · {report.timedOut ? 'Time Ended · Final Result' : 'Test Complete · Final Result'}
               </p>
-              <h1 className="font-display text-3xl sm:text-4xl font-semibold text-slate-900 dark:text-slate-50">
+              <h2 className="font-display text-3xl sm:text-4xl font-semibold text-slate-900 dark:text-slate-50">
                 {report.gradeLabel}
-              </h1>
+              </h2>
               {showAr && (
                 <p className="font-arabic text-base text-slate-600 dark:text-slate-300" dir="rtl">
                   {report.gradeLabelAr}
@@ -583,11 +570,11 @@ export function FullExamView({ explanationMode, onBackToUnits }: FullExamViewPro
           <div className="flex justify-end">
             <button
               type="button"
-              onClick={onBackToUnits}
+              onClick={onBackToUnit}
               className="inline-flex min-h-[42px] items-center gap-2 rounded-lg bg-[var(--unit-accent)] px-5 py-2 text-sm font-semibold text-[var(--unit-accent-contrast)] hover:bg-[var(--unit-accent-hover)] cursor-pointer"
             >
               <ArrowLeft className="h-4 w-4" />
-              <span>Back to Study Hub</span>
+              <span>Back to {unit.title}</span>
             </button>
           </div>
         </section>
@@ -650,70 +637,36 @@ export function FullExamView({ explanationMode, onBackToUnits }: FullExamViewPro
           </div>
         </section>
 
-        {/* Breakdown by Topic & Unit */}
-        <section className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-          <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 sm:p-6 space-y-4">
-            <h3 className="font-display text-lg font-semibold text-slate-900 dark:text-slate-50">
-              Results by Topic (Weakest First)
-            </h3>
-            <div className="space-y-3">
-              {report.sections.map((sec) => (
-                <div key={sec.id} className="space-y-1">
-                  <div className="flex items-center justify-between text-xs">
-                    <span className="font-medium text-slate-800 dark:text-slate-200">
-                      {sec.label}
-                    </span>
-                    <span className="font-mono tabular-nums text-slate-600 dark:text-slate-400">
-                      {sec.correct}/{sec.total} ({sec.percentage}%)
-                    </span>
-                  </div>
-                  <div className="h-2 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
-                    <div
-                      className={`h-full ${
-                        sec.percentage >= 75
-                          ? 'bg-emerald-600'
-                          : sec.percentage >= 50
-                          ? 'bg-amber-500'
-                          : 'bg-rose-500'
-                      }`}
-                      style={{ width: `${sec.percentage}%` }}
-                    />
-                  </div>
+        {/* Breakdown by Topic */}
+        <section className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 sm:p-6 space-y-4">
+          <h3 className="font-display text-lg font-semibold text-slate-900 dark:text-slate-50">
+            Results by Topic in {unit.title} (Weakest First)
+          </h3>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-3.5">
+            {report.sections.map((sec) => (
+              <div key={sec.id} className="space-y-1">
+                <div className="flex items-center justify-between text-xs">
+                  <span className="font-medium text-slate-800 dark:text-slate-200">
+                    {sec.label}
+                  </span>
+                  <span className="font-mono tabular-nums text-slate-600 dark:text-slate-400">
+                    {sec.correct}/{sec.total} ({sec.percentage}%)
+                  </span>
                 </div>
-              ))}
-            </div>
-          </div>
-
-          <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 sm:p-6 space-y-4">
-            <h3 className="font-display text-lg font-semibold text-slate-900 dark:text-slate-50">
-              Results by Unit (Weakest First)
-            </h3>
-            <div className="space-y-3">
-              {report.units.map((u) => (
-                <div key={u.unitId} className="space-y-1">
-                  <div className="flex items-center justify-between text-xs">
-                    <span className="font-medium text-slate-800 dark:text-slate-200">
-                      {u.title}
-                    </span>
-                    <span className="font-mono tabular-nums text-slate-600 dark:text-slate-400">
-                      {u.correct}/{u.total} ({u.percentage}%)
-                    </span>
-                  </div>
-                  <div className="h-2 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
-                    <div
-                      className={`h-full ${
-                        u.percentage >= 75
-                          ? 'bg-emerald-600'
-                          : u.percentage >= 50
-                          ? 'bg-amber-500'
-                          : 'bg-rose-500'
-                      }`}
-                      style={{ width: `${u.percentage}%` }}
-                    />
-                  </div>
+                <div className="h-2 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
+                  <div
+                    className={`h-full ${
+                      sec.percentage >= 75
+                        ? 'bg-emerald-600'
+                        : sec.percentage >= 50
+                        ? 'bg-amber-500'
+                        : 'bg-rose-500'
+                    }`}
+                    style={{ width: `${sec.percentage}%` }}
+                  />
                 </div>
-              ))}
-            </div>
+              </div>
+            ))}
           </div>
         </section>
 
@@ -811,7 +764,7 @@ export function FullExamView({ explanationMode, onBackToUnits }: FullExamViewPro
             </div>
           )}
         </section>
-      </main>
+      </div>
     );
   }
 

@@ -42,7 +42,7 @@ import { buildUnitReadAloudData } from './utils/unitReadAloudBuilder';
 export default function App() {
   const [theme, setTheme] = useState<'light' | 'dark'>(() => loadTheme());
   const [sfxEnabled, setSfxEnabled] = useState<boolean>(() => loadSoundEffectsEnabled());
-  const [activeSection, setActiveSection] = useState<'units' | 'sounds' | 'exam'>('units');
+  const [activeSection, setActiveSection] = useState<'units' | 'sounds'>('units');
   const [activeUnitId, setActiveUnitId] = useState<UnitId>(() => loadSelectedUnit());
   const [activeTab, setActiveTab] = useState<ModuleTab>('quiz');
   const [explanationMode, setExplanationMode] = useState<ExplanationMode>(() =>
@@ -152,19 +152,10 @@ export default function App() {
           setActiveSection('sounds');
           window.scrollTo({ top: 0, behavior: 'smooth' });
         }}
-        onOpenFullExam={() => {
-          setActiveSection('exam');
-          window.scrollTo({ top: 0, behavior: 'smooth' });
-        }}
         onOpenProgress={() => setProgressOpen(true)}
       />
 
-      {activeSection === 'exam' ? (
-        <FullExamView
-          explanationMode={explanationMode}
-          onBackToUnits={() => setActiveSection('units')}
-        />
-      ) : activeSection === 'sounds' ? (
+      {activeSection === 'sounds' ? (
         <SoundLabView
           explanationMode={explanationMode}
           progress={progress}
@@ -286,6 +277,14 @@ export default function App() {
                   onRecordGrammarProgress={handleRecordGrammarProgress}
                 />
               )}
+              {activeTab === 'exam' && (
+                <FullExamView
+                  key={`exam-${activeUnit.id}`}
+                  unit={activeUnit}
+                  explanationMode={explanationMode}
+                  onBackToUnit={() => setActiveTab('quiz')}
+                />
+              )}
             </section>
           </main>
         </>
@@ -316,16 +315,6 @@ export default function App() {
               className="hover:text-slate-900 dark:hover:text-white cursor-pointer"
             >
               Sound Lab
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setActiveSection('exam');
-                window.scrollTo({ top: 0, behavior: 'smooth' });
-              }}
-              className="hover:text-slate-900 dark:hover:text-white cursor-pointer"
-            >
-              Full Exam (200Q)
             </button>
             <button
               type="button"
