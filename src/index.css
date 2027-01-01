@@ -3,9 +3,9 @@
 
 @layer base {
   :root {
-    --font-display: "Fraunces", Georgia, serif;
-    --font-sans: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
-    --font-arabic: "IBM Plex Sans Arabic", system-ui, sans-serif;
+    --font-display: "Plus Jakarta Sans", "Inter", system-ui, sans-serif;
+    --font-sans: "Inter", "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+    --font-arabic: "Noto Sans Arabic", system-ui, -apple-system, sans-serif;
     --font-mono: "IBM Plex Mono", ui-monospace, monospace;
 
     /* Default unit accent: Ethics in Business (Civic Emerald) */
@@ -164,17 +164,32 @@
     --unit-gradient-to: #0f172a;
   }
 
+  html {
+    font-size: 16px;
+    -webkit-text-size-adjust: 100%;
+    text-rendering: optimizeLegibility;
+  }
+
   body {
     font-family: var(--font-sans);
+    line-height: 1.65;
+    letter-spacing: -0.006em;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
   }
 
   h1, h2, h3, .font-display {
     font-family: var(--font-display);
+    letter-spacing: -0.018em;
+    line-height: 1.25;
     text-wrap: balance;
   }
 
   .font-arabic {
     font-family: var(--font-arabic);
+    font-size: 1.07em;
+    line-height: 1.9;
+    letter-spacing: 0;
   }
 
   .font-mono {
