@@ -81,6 +81,18 @@ export function SummaryModule({
     onRecordGrammarProgress(activeRule.title, completed, correct);
   };
 
+  const handleRetryTask = (taskIdx: number) => {
+    if (!lesson || !activeRule || answers[taskIdx] === undefined) return;
+    const nextAnswers = { ...answers };
+    delete nextAnswers[taskIdx];
+    setAnswers(nextAnswers);
+    const completed = Object.keys(nextAnswers).length;
+    const correct = Object.entries(nextAnswers).reduce((sum, [idx, opt]) => {
+      return sum + (lesson.tasks[Number(idx)]?.correctIndex === opt ? 1 : 0);
+    }, 0);
+    onRecordGrammarProgress(activeRule.title, completed, correct);
+  };
+
   // Dedicated Full Grammar Lesson & 50 Tasks Workspace
   if (activeRule && lesson) {
     const completedCount = Object.keys(answers).length;
@@ -329,12 +341,24 @@ export function SummaryModule({
                 </div>
 
                 {answered && (
-                  <div className="text-xs text-slate-600 dark:text-slate-400 pt-1 space-y-1">
-                    {showEn && <p>{task.explanationEn}</p>}
-                    {showAr && (
-                      <p className="font-arabic text-slate-700 dark:text-slate-300" dir="rtl">
-                        {task.explanationAr}
-                      </p>
+                  <div className="flex flex-wrap items-start justify-between gap-3 pt-1">
+                    <div className="text-xs text-slate-600 dark:text-slate-400 space-y-1 min-w-0 flex-1">
+                      {showEn && <p>{task.explanationEn}</p>}
+                      {showAr && (
+                        <p className="font-arabic text-slate-700 dark:text-slate-300" dir="rtl">
+                          {task.explanationAr}
+                        </p>
+                      )}
+                    </div>
+                    {chosen !== task.correctIndex && (
+                      <button
+                        type="button"
+                        onClick={() => handleRetryTask(globalIdx)}
+                        className="inline-flex min-h-[34px] items-center gap-1.5 rounded-lg border border-rose-300 dark:border-rose-700 bg-white dark:bg-slate-900 px-3 py-1 text-xs font-semibold text-rose-700 dark:text-rose-300 hover:bg-rose-50 dark:hover:bg-rose-950/40 shrink-0 cursor-pointer"
+                      >
+                        <RotateCcw className="h-3.5 w-3.5" />
+                        <span>Retry</span>
+                      </button>
                     )}
                   </div>
                 )}

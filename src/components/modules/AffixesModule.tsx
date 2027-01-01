@@ -143,6 +143,7 @@ export function AffixesModule({ unit, explanationMode }: AffixesModuleProps) {
   const handleCheckOpposite = (e: FormEvent) => {
     e.preventDefault();
     if (checked || !currentOpp) return;
+    if (!oppInput.trim()) return;
     const isCorrect =
       oppInput.trim().toLowerCase().replace(/\s+/g, ' ') ===
       currentOpp.opposite.trim().toLowerCase();
@@ -155,6 +156,7 @@ export function AffixesModule({ unit, explanationMode }: AffixesModuleProps) {
   const handleCheckSplit = (e: FormEvent) => {
     e.preventDefault();
     if (checked || !currentSplit) return;
+    if (!prefixInput.trim() && !rootInput.trim() && !suffixInput.trim()) return;
     const pOk = cleanPart(prefixInput) === cleanPart(currentSplit.prefix);
     const rOk = cleanPart(rootInput) === cleanPart(currentSplit.root);
     const sOk = cleanPart(suffixInput) === cleanPart(currentSplit.suffix);
@@ -163,6 +165,12 @@ export function AffixesModule({ unit, explanationMode }: AffixesModuleProps) {
     setChecked({ isCorrect });
     setAttempted((a) => a + 1);
     if (isCorrect) setScore((s) => s + 1);
+  };
+
+  const handleRetryCurrent = () => {
+    if (!checked || checked.isCorrect) return;
+    setAttempted((a) => Math.max(0, a - 1));
+    resetPracticeInputs();
   };
 
   const handleReveal = () => {
@@ -658,7 +666,17 @@ export function AffixesModule({ unit, explanationMode }: AffixesModuleProps) {
                     </p>
                   )}
 
-                  <div className="flex justify-end pt-1">
+                  <div className="flex flex-wrap items-center justify-end gap-2.5 pt-1">
+                    {!checked.isCorrect && (
+                      <button
+                        type="button"
+                        onClick={handleRetryCurrent}
+                        className="inline-flex min-h-[42px] items-center gap-2 rounded-lg border border-rose-300 dark:border-rose-700 bg-white dark:bg-slate-900 px-4 py-2 text-sm font-semibold text-rose-700 dark:text-rose-300 hover:bg-rose-50 dark:hover:bg-rose-950/40 cursor-pointer"
+                      >
+                        <RotateCcw className="h-4 w-4" />
+                        <span>Retry</span>
+                      </button>
+                    )}
                     <button
                       type="button"
                       onClick={handleNextPractice}
@@ -813,7 +831,17 @@ export function AffixesModule({ unit, explanationMode }: AffixesModuleProps) {
                     </div>
                   </div>
 
-                  <div className="flex justify-end pt-1">
+                  <div className="flex flex-wrap items-center justify-end gap-2.5 pt-1">
+                    {!checked.isCorrect && (
+                      <button
+                        type="button"
+                        onClick={handleRetryCurrent}
+                        className="inline-flex min-h-[42px] items-center gap-2 rounded-lg border border-rose-300 dark:border-rose-700 bg-white dark:bg-slate-900 px-4 py-2 text-sm font-semibold text-rose-700 dark:text-rose-300 hover:bg-rose-50 dark:hover:bg-rose-950/40 cursor-pointer"
+                      >
+                        <RotateCcw className="h-4 w-4" />
+                        <span>Retry</span>
+                      </button>
+                    )}
                     <button
                       type="button"
                       onClick={handleNextPractice}

@@ -420,13 +420,18 @@ export function DefinitionsModule({
                 <button
                   type="button"
                   onClick={() => {
+                    requestSeqRef.current += 1;
                     setEvaluation(null);
                     setEvalError(null);
                     setUserDefinition('');
                   }}
-                  className="rounded-lg border border-slate-200 dark:border-slate-700 px-4 py-2 text-xs font-semibold text-slate-700 dark:text-slate-200 cursor-pointer"
+                  className={`rounded-lg border px-4 py-2 text-xs font-semibold cursor-pointer transition-colors ${
+                    evaluation.isCorrect
+                      ? 'border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200'
+                      : 'border-rose-300 dark:border-rose-700 bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 hover:bg-rose-100 dark:hover:bg-rose-950/60'
+                  }`}
                 >
-                  Try Again
+                  {evaluation.isCorrect ? 'Try Again' : 'Retry'}
                 </button>
                 <button
                   type="button"

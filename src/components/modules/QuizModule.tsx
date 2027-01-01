@@ -304,6 +304,18 @@ export function QuizModule({
     ]);
   };
 
+  const handleRetryCurrent = () => {
+    if (!currentQuestion) return;
+    requestSeqRef.current += 1;
+    setSelectedOption(null);
+    setWrittenInput('');
+    setWrittenResult(null);
+    setIsEvaluating(false);
+    setEvalError(null);
+    setShowHint(false);
+    setAnswersLog((prev) => prev.filter((item) => item.question.id !== currentQuestion.id));
+  };
+
   const handleNext = () => {
     requestSeqRef.current += 1;
     if (currentIndex + 1 >= questions.length) {
@@ -868,7 +880,19 @@ export function QuizModule({
                 </p>
               )}
 
-              <div className="flex justify-end pt-1">
+              <div className="flex flex-wrap items-center justify-end gap-2.5 pt-1">
+                {!(currentMode === 'written'
+                  ? writtenResult?.isCorrect
+                  : selectedOption === currentQuestion.correctIndex) && (
+                  <button
+                    type="button"
+                    onClick={handleRetryCurrent}
+                    className="inline-flex min-h-[42px] items-center gap-2 rounded-lg border border-rose-300 dark:border-rose-700 bg-white dark:bg-slate-900 px-4 py-2 text-sm font-semibold text-rose-700 dark:text-rose-300 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors cursor-pointer"
+                  >
+                    <RotateCcw className="h-4 w-4" />
+                    <span>Retry</span>
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={handleNext}

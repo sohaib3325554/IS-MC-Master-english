@@ -399,7 +399,17 @@ export function SoundLabView({
                   {currentQ.explanationAr}
                 </p>
               )}
-              <div className="flex justify-end pt-1">
+              <div className="flex flex-wrap items-center justify-end gap-2.5 pt-1">
+                {picked !== currentQ.correctIndex && (
+                  <button
+                    type="button"
+                    onClick={() => setPicked(null)}
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-rose-300 dark:border-rose-700 bg-white dark:bg-slate-900 px-3.5 py-2 text-xs font-semibold text-rose-700 dark:text-rose-300 hover:bg-rose-50 dark:hover:bg-rose-950/40 cursor-pointer"
+                  >
+                    <RotateCcw className="h-3.5 w-3.5" />
+                    <span>Retry</span>
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={handleNext}

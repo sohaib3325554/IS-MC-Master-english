@@ -65,11 +65,7 @@ function playTone(
   osc.stop(now + duration + 0.02);
 }
 
-export function playAnswerSound(isCorrect: boolean): void {
-  if (!loadSoundEffectsEnabled()) return;
-  const ctx = getAudioContext();
-  if (!ctx) return;
-
+function scheduleFeedbackTones(ctx: AudioContext, isCorrect: boolean): void {
   try {
     if (isCorrect) {
       // Soft, calm two-note ascending chime (C5 -> E5)
@@ -83,4 +79,19 @@ export function playAnswerSound(isCorrect: boolean): void {
   } catch {
     // ignore audio playback errors
   }
+}
+
+export function playAnswerSound(isCorrect: boolean): void {
+  if (!loadSoundEffectsEnabled()) return;
+  const ctx = getAudioContext();
+  if (!ctx) return;
+
+  if (ctx.state === 'suspended') {
+    void ctx
+      .resume()
+      .then(() => scheduleFeedbackTones(ctx, isCorrect))
+      .catch(() => {});
+    return;
+  }
+  scheduleFeedbackTones(ctx, isCorrect);
 }
