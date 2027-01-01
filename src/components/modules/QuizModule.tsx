@@ -4,12 +4,14 @@ import {
   CheckCircle2,
   Eye,
   Lightbulb,
+  Loader2,
   PenLine,
   RotateCcw,
   Shuffle,
   XCircle,
 } from 'lucide-react';
 import { BacUnit, ExplanationMode, QuizAttempt, QuizCategory, QuizQuestion } from '../../types';
+import { evaluateMeaningWithAI } from '../../utils/aiMeaningEvaluator';
 import { generateRandomizedQuiz } from '../../utils/quizGenerator';
 import {
   buildWrittenHint,
@@ -52,6 +54,8 @@ export function QuizModule({
   const [selectedOption, setSelectedOption] = useState<number | null>(null);
   const [writtenInput, setWrittenInput] = useState<string>('');
   const [writtenResult, setWrittenResult] = useState<WrittenCheckResult | null>(null);
+  const [isEvaluating, setIsEvaluating] = useState<boolean>(false);
+  const [evalError, setEvalError] = useState<string | null>(null);
   const [showHint, setShowHint] = useState<boolean>(false);
   const [score, setScore] = useState<number>(0);
   const [streak, setStreak] = useState<number>(0);
@@ -61,6 +65,7 @@ export function QuizModule({
       mode: 'mcq' | 'written';
       userAnswerText: string;
       correct: boolean;
+      accuracy?: number;
     }[]
   >([]);
   const [finished, setFinished] = useState<boolean>(false);
@@ -84,6 +89,8 @@ export function QuizModule({
     setSelectedOption(null);
     setWrittenInput('');
     setWrittenResult(null);
+    setIsEvaluating(false);
+    setEvalError(null);
     setShowHint(false);
     setScore(0);
     setStreak(0);
@@ -124,11 +131,10 @@ export function QuizModule({
     ]);
   };
 
-  const handleCheckWritten = (e: FormEvent) => {
-    e.preventDefault();
-    if (isAnswered || !currentQuestion) return;
-    const res = checkWrittenAnswer(writtenInput, expectedAnswer);
+  const commitWrittenResult = (res: WrittenCheckResult, rawText: string) => {
+    if (!currentQuestion) return;
     setWrittenResult(res);
+    setEvalError(null);
     if (res.isCorrect) {
       setScore((s) => s + 1);
       setStreak((st) => st + 1);
@@ -140,21 +146,135 @@ export function QuizModule({
       {
         question: currentQuestion,
         mode: 'written',
-        userAnswerText: writtenInput.trim() || '(blank)',
+        userAnswerText: rawText || '(blank)',
         correct: res.isCorrect,
+        accuracy: res.accuracy,
       },
     ]);
   };
 
+  const handleCheckWritten = async (e: FormEvent) => {
+    e.preventDefault();
+    if (isAnswered || isEvaluating || !currentQuestion) return;
+    const trimmed = writtenInput.trim();
+    if (!trimmed) {
+      setEvalError('Please type your answer before checking.');
+      return;
+    }
+
+    const norm = (s: string) => s.trim().toLowerCase();
+    const extraSynonyms: string[] = [];
+    const expectedNorm = norm(expectedAnswer);
+    const isDefinitionExplanation = currentQuestion.categoryLabel === 'Term → Definition';
+    const isMeaningCategory =
+      currentQuestion.category === 'definitions' ||
+      currentQuestion.category === 'synant' ||
+      currentQuestion.category === 'translation' ||
+      currentQuestion.category === 'context';
+
+    if (isMeaningCategory) {
+      if (currentQuestion.categoryLabel === 'Opposite') {
+        for (const s of unit.synAnts) {
+          if (s.opposites.some((opp) => norm(opp) === expectedNorm)) {
+            extraSynonyms.push(...s.opposites);
+          }
+        }
+      } else {
+        for (const v of unit.vocab) {
+          if (
+            norm(v.word) === expectedNorm ||
+            v.synonyms.some((syn) => norm(syn) === expectedNorm)
+          ) {
+            extraSynonyms.push(v.word, ...v.synonyms);
+          }
+        }
+        for (const s of unit.synAnts) {
+          if (
+            norm(s.word) === expectedNorm ||
+            s.synonyms.some((syn) => norm(syn) === expectedNorm)
+          ) {
+            extraSynonyms.push(...s.synonyms);
+          }
+        }
+      }
+    }
+
+    const mergedAccepted = Array.from(
+      new Set([...(currentQuestion.acceptedAnswers ?? []), ...extraSynonyms])
+    );
+    const localRes = checkWrittenAnswer(trimmed, expectedAnswer, mergedAccepted);
+    const exactNormalizedMatch =
+      norm(trimmed).replace(/[.,!?;:"'()]/g, '').replace(/\s+/g, ' ') ===
+      expectedNorm.replace(/[.,!?;:"'()]/g, '').replace(/\s+/g, ' ');
+
+    // Fast path: exact definition match, exact/synonym match on non-definition items, or non-meaning categories (verbs/word forms)
+    if (
+      !isMeaningCategory ||
+      (isDefinitionExplanation ? exactNormalizedMatch : localRes.isCorrect)
+    ) {
+      commitWrittenResult(
+        isDefinitionExplanation && exactNormalizedMatch
+          ? {
+              isCorrect: true,
+              status: 'correct',
+              accuracy: 100,
+              feedbackEn: 'Right! Exact match with the model definition.',
+              feedbackAr: 'صحيح! تطابق تام مع التعريف النموذجي.',
+            }
+          : localRes,
+        trimmed
+      );
+      return;
+    }
+
+    // Semantic AI check for definitions & meaning-based answers explained in different words
+    setIsEvaluating(true);
+    setEvalError(null);
+    try {
+      const aiRes = await evaluateMeaningWithAI({
+        mode: isDefinitionExplanation ? 'definition' : 'quiz',
+        categoryLabel: currentQuestion.categoryLabel,
+        contextPrompt: currentQuestion.promptHighlight ?? currentQuestion.promptEn,
+        term: isDefinitionExplanation ? currentQuestion.promptHighlight : undefined,
+        userAnswer: trimmed,
+        expectedAnswer,
+        acceptedSynonyms: mergedAccepted,
+      });
+      commitWrittenResult(
+        {
+          isCorrect: aiRes.isCorrect,
+          status: aiRes.isCorrect ? 'correct' : 'wrong',
+          accuracy: aiRes.accuracy,
+          aiChecked: true,
+          matchedIdeas: aiRes.matchedIdeas,
+          missedIdeas: aiRes.missedIdeas,
+          feedbackEn: aiRes.isCorrect
+            ? `Right! ${aiRes.feedbackEn}`
+            : `Wrong. ${aiRes.feedbackEn}`,
+          feedbackAr: aiRes.isCorrect
+            ? `صحيح! ${aiRes.feedbackAr}`
+            : `خطأ. ${aiRes.feedbackAr}`,
+        },
+        trimmed
+      );
+    } catch (err) {
+      setEvalError(
+        err instanceof Error ? err.message : 'Could not evaluate your answer right now.'
+      );
+    } finally {
+      setIsEvaluating(false);
+    }
+  };
+
   const handleRevealWritten = () => {
-    if (isAnswered || !currentQuestion) return;
+    if (isAnswered || isEvaluating || !currentQuestion) return;
     setWrittenResult({
       isCorrect: false,
       status: 'wrong',
-      accuracy: 0,
-      feedbackEn: 'Answer revealed — study this term and try it again next round.',
-      feedbackAr: 'تم إظهار الإجابة — راجع الكلمة وأعد المحاولة في الجولة القادمة.',
+      feedbackEn: 'Wrong — answer revealed',
+      feedbackAr: 'خطأ — تم إظهار الإجابة',
     });
+    setEvalError(null);
     setStreak(0);
     setAnswersLog((prev) => [
       ...prev,
@@ -186,6 +306,8 @@ export function QuizModule({
       setSelectedOption(null);
       setWrittenInput('');
       setWrittenResult(null);
+      setIsEvaluating(false);
+      setEvalError(null);
       setShowHint(false);
     }
   };
@@ -368,12 +490,22 @@ export function QuizModule({
                     <strong className="text-slate-900 dark:text-slate-100">
                       {item.question.options[item.question.correctIndex]}
                     </strong>
+                    {item.correct && item.accuracy !== undefined && (
+                      <span className="ml-2 font-mono text-xs text-emerald-700 dark:text-emerald-400 tabular-nums">
+                        {item.accuracy}% match
+                      </span>
+                    )}
                     {!item.correct && (
                       <>
                         {' · '}Your answer:{' '}
                         <span className="text-rose-700 dark:text-rose-400">
                           {item.userAnswerText}
                         </span>
+                        {item.accuracy !== undefined && (
+                          <span className="ml-1.5 font-mono text-xs text-slate-500 tabular-nums">
+                            ({item.accuracy}%)
+                          </span>
+                        )}
                       </>
                     )}
                   </p>
@@ -453,14 +585,19 @@ export function QuizModule({
                 <input
                   type="text"
                   value={writtenInput}
-                  disabled={isAnswered}
-                  onChange={(e) => setWrittenInput(e.target.value)}
+                  disabled={isAnswered || isEvaluating}
+                  onChange={(e) => {
+                    setWrittenInput(e.target.value);
+                    if (evalError) setEvalError(null);
+                  }}
                   dir={expectsArabic ? 'rtl' : 'ltr'}
                   autoComplete="off"
                   placeholder={
-                    expectsArabic
+                    currentQuestion.categoryLabel === 'Term → Definition'
+                      ? 'Explain the meaning in your own words...'
+                      : expectsArabic
                       ? 'اكتب الإجابة الصحيحة هنا...'
-                      : 'Type the exact correct answer...'
+                      : 'Type your answer or a synonym...'
                   }
                   className={`flex-1 min-h-[48px] rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/70 px-4 py-3 text-sm sm:text-base text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:border-[var(--unit-accent)] focus:outline-none disabled:opacity-75 ${
                     expectsArabic ? 'font-arabic' : ''
@@ -469,27 +606,37 @@ export function QuizModule({
                 {!isAnswered && (
                   <button
                     type="submit"
-                    className="min-h-[48px] rounded-xl bg-[var(--unit-accent)] px-6 py-3 text-sm font-semibold text-[var(--unit-accent-contrast)] hover:bg-[var(--unit-accent-hover)] transition-colors cursor-pointer whitespace-nowrap"
+                    disabled={isEvaluating}
+                    className="inline-flex min-h-[48px] items-center justify-center gap-2 rounded-xl bg-[var(--unit-accent)] px-6 py-3 text-sm font-semibold text-[var(--unit-accent-contrast)] hover:bg-[var(--unit-accent-hover)] transition-colors cursor-pointer whitespace-nowrap disabled:opacity-70"
                   >
-                    Check Answer
+                    {isEvaluating && <Loader2 className="h-4 w-4 animate-spin" />}
+                    <span>{isEvaluating ? 'Checking...' : 'Check Answer'}</span>
                   </button>
                 )}
               </div>
+
+              {evalError && (
+                <p className="rounded-lg border border-rose-200 dark:border-rose-800/70 bg-rose-50 dark:bg-rose-950/40 px-3.5 py-2.5 text-xs font-medium text-rose-800 dark:text-rose-200">
+                  {evalError}
+                </p>
+              )}
 
               {!isAnswered && (
                 <div className="flex flex-wrap items-center gap-3 text-xs">
                   <button
                     type="button"
+                    disabled={isEvaluating}
                     onClick={() => setShowHint((h) => !h)}
-                    className="inline-flex min-h-[34px] items-center gap-1.5 font-semibold text-[var(--unit-accent-text)] hover:underline cursor-pointer"
+                    className="inline-flex min-h-[34px] items-center gap-1.5 font-semibold text-[var(--unit-accent-text)] hover:underline cursor-pointer disabled:opacity-60"
                   >
                     <Lightbulb className="h-3.5 w-3.5" />
                     <span>{showHint ? 'Hide Hint' : 'Show Hint'}</span>
                   </button>
                   <button
                     type="button"
+                    disabled={isEvaluating}
                     onClick={handleRevealWritten}
-                    className="inline-flex min-h-[34px] items-center gap-1.5 font-semibold text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 cursor-pointer"
+                    className="inline-flex min-h-[34px] items-center gap-1.5 font-semibold text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 cursor-pointer disabled:opacity-60"
                   >
                     <Eye className="h-3.5 w-3.5" />
                     <span>Reveal Answer</span>
@@ -565,41 +712,89 @@ export function QuizModule({
           {isAnswered && (
             <div className="rounded-xl border border-slate-200 dark:border-slate-700 bg-[var(--unit-surface-tint)] p-4 sm:p-5 space-y-3">
               {currentMode === 'written' && writtenResult ? (
-                <div className="space-y-1.5">
-                  <div className="flex items-center justify-between gap-3 text-sm font-semibold">
+                <div className="space-y-2.5">
+                  <div className="flex flex-wrap items-start justify-between gap-3">
                     <span
-                      className={`inline-flex items-center gap-2 ${
+                      className={`inline-flex items-start gap-2 text-sm font-semibold ${
                         writtenResult.isCorrect
                           ? 'text-emerald-800 dark:text-emerald-300'
-                          : writtenResult.status === 'close'
-                          ? 'text-amber-800 dark:text-amber-300'
                           : 'text-rose-800 dark:text-rose-300'
                       }`}
                     >
                       {writtenResult.isCorrect ? (
-                        <CheckCircle2 className="h-4 w-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                        <CheckCircle2 className="mt-0.5 h-4 w-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
                       ) : (
-                        <XCircle
-                          className={`h-4 w-4 shrink-0 ${
-                            writtenResult.status === 'close'
-                              ? 'text-amber-600 dark:text-amber-400'
-                              : 'text-rose-600 dark:text-rose-400'
-                          }`}
-                        />
+                        <XCircle className="mt-0.5 h-4 w-4 text-rose-600 dark:text-rose-400 shrink-0" />
                       )}
                       <span>
                         {showEnglish ? writtenResult.feedbackEn : writtenResult.feedbackAr}
                       </span>
                     </span>
-                    <span className="font-mono text-xs tabular-nums shrink-0 text-slate-600 dark:text-slate-300">
-                      {writtenResult.accuracy}%
-                    </span>
+
+                    {writtenResult.accuracy !== undefined && (
+                      <div className="text-right shrink-0">
+                        <span
+                          className={`font-mono text-xl font-semibold tabular-nums ${
+                            writtenResult.isCorrect
+                              ? 'text-emerald-700 dark:text-emerald-400'
+                              : writtenResult.accuracy >= 45
+                              ? 'text-amber-700 dark:text-amber-400'
+                              : 'text-rose-700 dark:text-rose-400'
+                          }`}
+                        >
+                          {writtenResult.accuracy}%
+                        </span>
+                        <p className="text-[10px] font-medium text-slate-500 dark:text-slate-400">
+                          Meaning Accuracy
+                        </p>
+                      </div>
+                    )}
                   </div>
+
+                  {writtenResult.accuracy !== undefined && (
+                    <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-200 dark:bg-slate-800">
+                      <div
+                        className={`h-full transition-all duration-300 ${
+                          writtenResult.isCorrect
+                            ? 'bg-emerald-600'
+                            : writtenResult.accuracy >= 45
+                            ? 'bg-amber-500'
+                            : 'bg-rose-500'
+                        }`}
+                        style={{ width: `${writtenResult.accuracy}%` }}
+                      />
+                    </div>
+                  )}
+
                   {showEnglish && showArabic && (
                     <p className="font-arabic text-xs text-slate-700 dark:text-slate-300" dir="rtl">
                       {writtenResult.feedbackAr}
                     </p>
                   )}
+
+                  {writtenResult.aiChecked &&
+                    ((writtenResult.matchedIdeas?.length ?? 0) > 0 ||
+                      (writtenResult.missedIdeas?.length ?? 0) > 0) && (
+                      <div className="space-y-1 text-xs text-slate-700 dark:text-slate-300">
+                        {writtenResult.matchedIdeas && writtenResult.matchedIdeas.length > 0 && (
+                          <p>
+                            <strong className="text-emerald-700 dark:text-emerald-400">
+                              Matched:
+                            </strong>{' '}
+                            {writtenResult.matchedIdeas.join(', ')}
+                          </p>
+                        )}
+                        {writtenResult.missedIdeas && writtenResult.missedIdeas.length > 0 && (
+                          <p>
+                            <strong className="text-rose-700 dark:text-rose-400">
+                              Missing:
+                            </strong>{' '}
+                            {writtenResult.missedIdeas.join(', ')}
+                          </p>
+                        )}
+                      </div>
+                    )}
+
                   <p className="text-xs sm:text-sm text-slate-700 dark:text-slate-200">
                     Correct answer:{' '}
                     <strong
@@ -618,14 +813,14 @@ export function QuizModule({
                     <>
                       <CheckCircle2 className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
                       <span className="text-emerald-800 dark:text-emerald-300">
-                        Correct answer
+                        Right
                       </span>
                     </>
                   ) : (
                     <>
                       <XCircle className="h-4 w-4 text-rose-600 dark:text-rose-400" />
                       <span className="text-rose-800 dark:text-rose-300">
-                        Not quite — correct answer: {expectedAnswer}
+                        Wrong — correct answer: {expectedAnswer}
                       </span>
                     </>
                   )}

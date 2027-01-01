@@ -1213,6 +1213,8 @@ export const ethicsUnit: BacUnit = {
           { en: 'Provided that governments enforce strict audits, bribery will decline.', ar: 'بشرط أن تطبّق الحكومات رقابة صارمة، ستقل الرشوة.' },
           { en: 'Algeria will flourish as long as youth are hired by merit.', ar: 'ستتقدم الجزائر طالما يُوظَّف الشباب حسب الكفاءة.' },
         ],
+        videoUrl: 'https://www.youtube.com/watch?v=RethqSalnOg',
+        videoTitle: 'Expressing Condition (Provided that / As long as / Unless)',
       },
       {
         title: '2. Expressing Regret & Wishes (Wish / If only)',
@@ -1223,6 +1225,8 @@ export const ethicsUnit: BacUnit = {
           { en: 'I wish honest companies faced less unfair competition today.', ar: 'أتمنى لو تواجه الشركات النزيهة منافسة غير عادلة أقل اليوم.' },
           { en: 'They wish they had reported the embezzlement earlier.', ar: 'يتمنون لو أنهم بلّغوا عن الاختلاس في وقت أبكر.' },
         ],
+        videoUrl: 'https://www.youtube.com/watch?v=K8kOtS121Uc',
+        videoTitle: 'Expressing Wish (Present Wish & Past Regret)',
       },
       {
         title: '3. It’s high time / It’s about time',
@@ -1232,6 +1236,8 @@ export const ethicsUnit: BacUnit = {
         examples: [
           { en: 'It is high time authorities closed the offshore tax loopholes.', ar: 'حان الوقت لكي تسدّ السلطات الثغرات الضريبية.' },
         ],
+        videoUrl: 'https://www.youtube.com/watch?v=brAwraY1_vs',
+        videoTitle: "Expressing Wish 2 (It's high time / It's about time)",
       },
       {
         title: '4. Result Clauses (So...that / Such...that)',

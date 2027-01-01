@@ -9,12 +9,20 @@ function shuffle<T>(items: T[]): T[] {
   return arr;
 }
 
-function pickDistractors(correct: string, pool: string[], count = 3): string[] {
+function pickDistractors(
+  correct: string,
+  pool: string[],
+  count = 3,
+  extraBlocked: string[] = []
+): string[] {
+  const blocked = new Set(
+    [correct, ...extraBlocked].map((s) => s.trim().toLowerCase()).filter(Boolean)
+  );
   const unique = Array.from(
     new Set(
       pool.filter(
         (item) =>
-          item.toLowerCase() !== correct.toLowerCase() &&
+          !blocked.has(item.trim().toLowerCase()) &&
           item.trim() !== '' &&
           item.trim() !== '—'
       )
@@ -38,7 +46,7 @@ function buildDefinitionQuestions(unit: BacUnit): QuizQuestion[] {
   const allWords = unit.vocab.map((v) => v.word);
   const allDefs = unit.vocab.map((v) => v.definitionEn);
   const forward = shuffle(unit.vocab).map((entry) => {
-    const distractors = pickDistractors(entry.word, allWords, 3);
+    const distractors = pickDistractors(entry.word, allWords, 3, entry.synonyms);
     const { options, correctIndex } = makeOptions(entry.word, distractors);
     return {
       id: `def-${entry.id}-${Math.random().toString(36).slice(2, 6)}`,
@@ -49,6 +57,7 @@ function buildDefinitionQuestions(unit: BacUnit): QuizQuestion[] {
       promptAr: entry.explanationAr,
       options,
       correctIndex,
+      acceptedAnswers: [entry.word, ...entry.synonyms],
       explanationEn: entry.explanationEn,
       explanationAr: `${entry.word} — ${entry.meaningAr}: ${entry.explanationAr}`,
     };
@@ -377,6 +386,12 @@ function buildWordFormQuestions(unit: BacUnit): QuizQuestion[] {
       const distractors = buildSimilarWordFormDistractors(slot.value, slot.label, wf);
       if (distractors.length < 3) continue;
       const { options, correctIndex } = makeOptions(slot.value, distractors);
+      const fullSlotRaw =
+        slot.label === 'noun' ? wf.noun : slot.label === 'verb' ? wf.verb : wf.adjective;
+      const slotAlternates = fullSlotRaw
+        .split('/')
+        .map((s) => s.trim())
+        .filter((s) => s && s !== '—');
       questions.push({
         id: `wf-${wf.id}-${slot.label}-${Math.random().toString(36).slice(2, 6)}`,
         category: 'wordforms',
@@ -386,6 +401,7 @@ function buildWordFormQuestions(unit: BacUnit): QuizQuestion[] {
         promptAr: `اختر الصيغة الصحيحة (${slot.label === 'noun' ? 'اسم' : slot.label === 'verb' ? 'فعل' : 'صفة'}) لـ: ${wf.meaningAr}`,
         options,
         correctIndex,
+        acceptedAnswers: slotAlternates,
         explanationEn: `Correct word family: Verb "${wf.verb}" · Noun "${wf.noun}" · Adjective "${wf.adjective}"${
           wf.adverb ? ` · Adverb "${wf.adverb}"` : ''
         }. Watch the suffix carefully — the other options are look-alike distractors.`,
@@ -403,7 +419,7 @@ function buildSynAntQuestions(unit: BacUnit): QuizQuestion[] {
   for (const item of shuffle(unit.synAnts)) {
     if (item.synonyms.length > 0) {
       const correct = item.synonyms[0];
-      const distractors = pickDistractors(correct, allWords, 3);
+      const distractors = pickDistractors(correct, allWords, 3, [item.word, ...item.synonyms]);
       const { options, correctIndex } = makeOptions(correct, distractors);
       questions.push({
         id: `syn-${item.id}-${Math.random().toString(36).slice(2, 6)}`,
@@ -414,13 +430,14 @@ function buildSynAntQuestions(unit: BacUnit): QuizQuestion[] {
         promptAr: `مرادف كلمة "${item.word}" (${item.meaningAr})`,
         options,
         correctIndex,
+        acceptedAnswers: [...item.synonyms],
         explanationEn: `Synonyms of "${item.word}": ${item.synonyms.join(', ')}.`,
         explanationAr: `"${item.word}" (${item.meaningAr}) — المرادفات: ${item.synonyms.join('، ')}.`,
       });
     }
     if (item.opposites.length > 0) {
       const correct = item.opposites[0];
-      const distractors = pickDistractors(correct, allWords, 3);
+      const distractors = pickDistractors(correct, allWords, 3, [...item.opposites]);
       const { options, correctIndex } = makeOptions(correct, distractors);
       questions.push({
         id: `ant-${item.id}-${Math.random().toString(36).slice(2, 6)}`,
@@ -431,6 +448,7 @@ function buildSynAntQuestions(unit: BacUnit): QuizQuestion[] {
         promptAr: `مضاد كلمة "${item.word}" (${item.meaningAr})`,
         options,
         correctIndex,
+        acceptedAnswers: [...item.opposites],
         explanationEn: `Opposites of "${item.word}": ${item.opposites.join(', ')}.`,
         explanationAr: `"${item.word}" (${item.meaningAr}) — المضادات: ${item.opposites.join('، ')}.`,
       });
@@ -461,7 +479,7 @@ function buildTranslationQuestions(unit: BacUnit): QuizQuestion[] {
   });
 
   const arToEn = shuffle(unit.vocab).map((entry) => {
-    const distractors = pickDistractors(entry.word, allEnglish, 3);
+    const distractors = pickDistractors(entry.word, allEnglish, 3, entry.synonyms);
     const { options, correctIndex } = makeOptions(entry.word, distractors);
     return {
       id: `tr-ae-${entry.id}-${Math.random().toString(36).slice(2, 6)}`,
@@ -472,6 +490,7 @@ function buildTranslationQuestions(unit: BacUnit): QuizQuestion[] {
       promptAr: entry.explanationAr,
       options,
       correctIndex,
+      acceptedAnswers: [entry.word, ...entry.synonyms],
       explanationEn: `${entry.word}: ${entry.definitionEn}`,
       explanationAr: `${entry.meaningAr} = ${entry.word}`,
     };
@@ -488,7 +507,7 @@ function buildContextQuestions(unit: BacUnit): QuizQuestion[] {
     const regex = new RegExp(`\\b${escaped}\\b`, 'i');
     if (regex.test(entry.exampleEn)) {
       const blanked = entry.exampleEn.replace(regex, '__________');
-      const distractors = pickDistractors(entry.word, allWords, 3);
+      const distractors = pickDistractors(entry.word, allWords, 3, entry.synonyms);
       const { options, correctIndex } = makeOptions(entry.word, distractors);
       questions.push({
         id: `ctx-${entry.id}-${Math.random().toString(36).slice(2, 6)}`,
@@ -499,6 +518,7 @@ function buildContextQuestions(unit: BacUnit): QuizQuestion[] {
         promptAr: entry.exampleAr,
         options,
         correctIndex,
+        acceptedAnswers: [entry.word, ...entry.synonyms],
         explanationEn: `Complete sentence: "${entry.exampleEn}"`,
         explanationAr: `${entry.word} (${entry.meaningAr}) — ${entry.exampleAr}`,
       });

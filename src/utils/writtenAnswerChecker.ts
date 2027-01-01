@@ -1,9 +1,12 @@
 export interface WrittenCheckResult {
   isCorrect: boolean;
-  status: 'correct' | 'close' | 'wrong';
-  accuracy: number;
+  status: 'correct' | 'wrong';
   feedbackEn: string;
   feedbackAr: string;
+  accuracy?: number;
+  aiChecked?: boolean;
+  matchedIdeas?: string[];
+  missedIdeas?: string[];
 }
 
 const STOP_WORDS = new Set([
@@ -27,23 +30,6 @@ function normalizeText(raw: string): string {
     .replace(/[.,!?;:"'()«»—–]/g, ' ')
     .replace(/\s+/g, ' ')
     .trim();
-}
-
-function levenshtein(a: string, b: string): number {
-  const m = a.length;
-  const n = b.length;
-  if (m === 0) return n;
-  if (n === 0) return m;
-  const dp: number[][] = Array.from({ length: m + 1 }, () => new Array(n + 1).fill(0));
-  for (let i = 0; i <= m; i++) dp[i][0] = i;
-  for (let j = 0; j <= n; j++) dp[0][j] = j;
-  for (let i = 1; i <= m; i++) {
-    for (let j = 1; j <= n; j++) {
-      const cost = a[i - 1] === b[j - 1] ? 0 : 1;
-      dp[i][j] = Math.min(dp[i - 1][j] + 1, dp[i][j - 1] + 1, dp[i - 1][j - 1] + cost);
-    }
-  }
-  return dp[m][n];
 }
 
 function keywordOverlapPct(userNorm: string, targetNorm: string): number {
@@ -91,39 +77,54 @@ export function buildWrittenHint(expected: string): string {
     .join('   ');
 }
 
-export function checkWrittenAnswer(userInput: string, expected: string): WrittenCheckResult {
+export function checkWrittenAnswer(
+  userInput: string,
+  expected: string,
+  acceptedAlternatives: string[] = []
+): WrittenCheckResult {
   const userNorm = normalizeText(userInput);
   if (!userNorm) {
     return {
       isCorrect: false,
       status: 'wrong',
-      accuracy: 0,
-      feedbackEn: 'Type your answer before checking.',
-      feedbackAr: 'اكتب إجابتك أولاً قبل التحقق.',
+      feedbackEn: 'Wrong — please type your answer first.',
+      feedbackAr: 'خطأ — اكتب إجابتك أولاً.',
     };
   }
 
-  const candidates = expected
+  const primaryCandidates = expected
     .split('/')
     .map((part) => part.trim())
     .filter(Boolean);
 
+  const primarySet = new Set(primaryCandidates.map((c) => normalizeText(c)).filter(Boolean));
+
+  const synonymCandidates = acceptedAlternatives
+    .flatMap((alt) => alt.split('/'))
+    .map((part) => part.trim())
+    .filter((part) => part && !primarySet.has(normalizeText(part)));
+
+  const allCandidates = [...primaryCandidates, ...synonymCandidates];
+
   let bestAccuracy = 0;
   let exactHit = false;
-  const isLongAnswer = candidates.some((c) => normalizeText(c).split(' ').length >= 4);
+  let matchedSynonym = false;
+  const isLongAnswer = primaryCandidates.some((c) => normalizeText(c).split(' ').length >= 4);
 
-  for (const cand of candidates) {
+  for (const cand of allCandidates) {
     const targetNorm = normalizeText(cand);
     if (!targetNorm) continue;
+    const isPrimary = primarySet.has(targetNorm);
 
     if (userNorm === targetNorm) {
       exactHit = true;
+      matchedSynonym = !isPrimary;
       bestAccuracy = 100;
       break;
     }
 
     // Handle multi-word Arabic or English definitions flexibly via keyword overlap
-    if (isLongAnswer && targetNorm.split(' ').length >= 4) {
+    if (isPrimary && isLongAnswer && targetNorm.split(' ').length >= 4) {
       const overlap = keywordOverlapPct(userNorm, targetNorm);
       if (overlap > bestAccuracy) bestAccuracy = overlap;
       continue;
@@ -135,45 +136,25 @@ export function checkWrittenAnswer(userInput: string, expected: string): Written
       if (targetWords.includes(userNorm) && userNorm.length >= 3) {
         bestAccuracy = Math.max(bestAccuracy, 100);
         exactHit = true;
+        matchedSynonym = !isPrimary;
         break;
       }
     }
-
-    const maxLen = Math.max(userNorm.length, targetNorm.length);
-    const dist = levenshtein(userNorm, targetNorm);
-    const sim = Math.max(0, Math.round(((maxLen - dist) / maxLen) * 100));
-    if (sim > bestAccuracy) bestAccuracy = sim;
   }
 
   if (exactHit || (isLongAnswer && bestAccuracy >= 55)) {
     return {
       isCorrect: true,
       status: 'correct',
-      accuracy: exactHit ? 100 : bestAccuracy,
-      feedbackEn: exactHit
-        ? 'Exact match! Great spelling and recall.'
-        : `Accepted (${bestAccuracy}% match) — your explanation captures the core meaning.`,
-      feedbackAr: exactHit
-        ? 'إجابة صحيحة تماماً! أحسنت الكتابة والتذكر.'
-        : `إجابة مقبولة (${bestAccuracy}%) — شرحك يغطي المعنى الأساسي.`,
-    };
-  }
-
-  if (bestAccuracy >= 75) {
-    return {
-      isCorrect: false,
-      status: 'close',
-      accuracy: bestAccuracy,
-      feedbackEn: `Very close (${bestAccuracy}%)! Check the exact spelling below.`,
-      feedbackAr: `قريب جداً (${bestAccuracy}%)! راجع الإملاء الدقيق أدناه.`,
+      feedbackEn: matchedSynonym ? 'Right! (Accepted synonym)' : 'Right!',
+      feedbackAr: matchedSynonym ? 'صحيح! (مرادف مقبول)' : 'صحيح!',
     };
   }
 
   return {
     isCorrect: false,
     status: 'wrong',
-    accuracy: bestAccuracy,
-    feedbackEn: `Not quite (${bestAccuracy}%). Review the correct answer and explanation below.`,
-    feedbackAr: `إجابة غير صحيحة (${bestAccuracy}%). راجع الإجابة الصحيحة والشرح أدناه.`,
+    feedbackEn: 'Wrong',
+    feedbackAr: 'خطأ',
   };
 }

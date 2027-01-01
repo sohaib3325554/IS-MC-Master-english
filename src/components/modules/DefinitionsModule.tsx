@@ -1,15 +1,18 @@
 import { useMemo, useState } from 'react';
 import {
   Check,
+  CheckCircle2,
   ChevronLeft,
   ChevronRight,
   FlipHorizontal2,
+  Loader2,
   PenLine,
   Search,
   Shuffle,
+  XCircle,
 } from 'lucide-react';
 import { BacUnit, DefinitionScoreEntry, ExplanationMode, ProgressState } from '../../types';
-import { DefinitionEvaluation, evaluateUserDefinition } from '../../utils/definitionScorer';
+import { evaluateMeaningWithAI, MeaningEvaluationResult } from '../../utils/aiMeaningEvaluator';
 
 interface DefinitionsModuleProps {
   unit: BacUnit;
@@ -40,7 +43,9 @@ export function DefinitionsModule({
   );
   const [gameIndex, setGameIndex] = useState(0);
   const [userDefinition, setUserDefinition] = useState('');
-  const [evaluation, setEvaluation] = useState<DefinitionEvaluation | null>(null);
+  const [evaluation, setEvaluation] = useState<MeaningEvaluationResult | null>(null);
+  const [isEvaluating, setIsEvaluating] = useState(false);
+  const [evalError, setEvalError] = useState<string | null>(null);
   const [showHintAr, setShowHintAr] = useState(false);
 
   const unitDefScores: Record<string, DefinitionScoreEntry> =
@@ -110,18 +115,40 @@ export function DefinitionsModule({
   const showEn = explanationMode === 'en' || explanationMode === 'both';
   const showAr = explanationMode === 'ar' || explanationMode === 'both';
 
-  const handleCheckDefinition = (e: React.FormEvent) => {
+  const handleCheckDefinition = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!gameWord) return;
-    const result = evaluateUserDefinition(userDefinition, gameWord);
-    setEvaluation(result);
-    onRecordDefinitionScore(gameWord.id, gameWord.word, result.accuracy);
+    if (!gameWord || isEvaluating) return;
+    const trimmed = userDefinition.trim();
+    if (!trimmed) {
+      setEvalError('Please write an explanation of what this word means first.');
+      return;
+    }
+    setIsEvaluating(true);
+    setEvalError(null);
+    try {
+      const result = await evaluateMeaningWithAI({
+        mode: 'definition',
+        term: gameWord.word,
+        userAnswer: trimmed,
+        expectedAnswer: gameWord.definitionEn,
+        acceptedSynonyms: gameWord.synonyms,
+      });
+      setEvaluation(result);
+      onRecordDefinitionScore(gameWord.id, gameWord.word, result.accuracy);
+    } catch (err) {
+      setEvalError(
+        err instanceof Error ? err.message : 'Could not evaluate your answer right now.'
+      );
+    } finally {
+      setIsEvaluating(false);
+    }
   };
 
   const handleNextGameWord = () => {
     setGameIndex((i) => i + 1);
     setUserDefinition('');
     setEvaluation(null);
+    setEvalError(null);
     setShowHintAr(false);
   };
 
@@ -130,6 +157,7 @@ export function DefinitionsModule({
     setGameIndex(0);
     setUserDefinition('');
     setEvaluation(null);
+    setEvalError(null);
     setShowHintAr(false);
   };
 
@@ -244,6 +272,7 @@ export function DefinitionsModule({
               onClick={() => {
                 setMode('game');
                 setEvaluation(null);
+                setEvalError(null);
               }}
               className={`inline-flex min-h-[36px] items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
                 mode === 'game'
@@ -343,18 +372,28 @@ export function DefinitionsModule({
             <textarea
               rows={3}
               value={userDefinition}
-              onChange={(e) => setUserDefinition(e.target.value)}
-              disabled={evaluation !== null}
-              placeholder="Explain what this word means in your own English words..."
-              className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-4 py-3 text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:border-[var(--unit-accent)] focus:outline-none resize-none"
+              onChange={(e) => {
+                setUserDefinition(e.target.value);
+                if (evalError) setEvalError(null);
+              }}
+              disabled={evaluation !== null || isEvaluating}
+              placeholder="Explain what this word means in your own words — different phrasing with the same meaning counts as right..."
+              className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-4 py-3 text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:border-[var(--unit-accent)] focus:outline-none resize-none disabled:opacity-75"
             />
+            {evalError && (
+              <p className="rounded-lg border border-rose-200 dark:border-rose-800/70 bg-rose-50 dark:bg-rose-950/40 px-3.5 py-2.5 text-xs font-medium text-rose-800 dark:text-rose-200">
+                {evalError}
+              </p>
+            )}
             {evaluation === null ? (
               <div className="flex justify-end">
                 <button
                   type="submit"
-                  className="rounded-lg bg-[var(--unit-accent)] px-6 py-2.5 text-sm font-semibold text-[var(--unit-accent-contrast)] hover:bg-[var(--unit-accent-hover)] transition-colors cursor-pointer"
+                  disabled={isEvaluating}
+                  className="inline-flex min-h-[42px] items-center gap-2 rounded-lg bg-[var(--unit-accent)] px-6 py-2.5 text-sm font-semibold text-[var(--unit-accent-contrast)] hover:bg-[var(--unit-accent-hover)] transition-colors cursor-pointer disabled:opacity-70"
                 >
-                  Check Accuracy %
+                  {isEvaluating && <Loader2 className="h-4 w-4 animate-spin" />}
+                  <span>{isEvaluating ? 'Checking meaning...' : 'Check Meaning & Accuracy'}</span>
                 </button>
               </div>
             ) : (
@@ -363,6 +402,7 @@ export function DefinitionsModule({
                   type="button"
                   onClick={() => {
                     setEvaluation(null);
+                    setEvalError(null);
                     setUserDefinition('');
                   }}
                   className="rounded-lg border border-slate-200 dark:border-slate-700 px-4 py-2 text-xs font-semibold text-slate-700 dark:text-slate-200 cursor-pointer"
@@ -383,34 +423,54 @@ export function DefinitionsModule({
 
           {evaluation && (
             <div className="rounded-xl border border-slate-200 dark:border-slate-700 bg-[var(--unit-surface-tint)] p-5 space-y-4">
-              <div className="flex items-center justify-between gap-4">
-                <div>
+              <div className="flex flex-wrap items-center justify-between gap-4">
+                <div className="space-y-1">
                   <p className="text-xs font-semibold text-slate-500 dark:text-slate-400">
-                    Definition Accuracy Score
+                    Meaning Check Result
                   </p>
-                  <p className="font-display text-2xl font-semibold text-slate-900 dark:text-slate-50">
-                    {evaluation.gradeLabel}
+                  <p
+                    className={`inline-flex items-center gap-2 font-display text-2xl font-semibold ${
+                      evaluation.isCorrect
+                        ? 'text-emerald-700 dark:text-emerald-400'
+                        : 'text-rose-700 dark:text-rose-400'
+                    }`}
+                  >
+                    {evaluation.isCorrect ? (
+                      <CheckCircle2 className="h-6 w-6 shrink-0" />
+                    ) : (
+                      <XCircle className="h-6 w-6 shrink-0" />
+                    )}
+                    <span>
+                      {evaluation.isCorrect
+                        ? 'Right — Same Meaning'
+                        : evaluation.gradeLabel === 'Close'
+                        ? 'Not Quite — Close'
+                        : 'Wrong'}
+                    </span>
                   </p>
                 </div>
-                <p
-                  className={`font-mono text-3xl font-semibold tabular-nums ${
-                    evaluation.accuracy >= 70
-                      ? 'text-emerald-700 dark:text-emerald-400'
-                      : evaluation.accuracy >= 40
-                      ? 'text-amber-700 dark:text-amber-400'
-                      : 'text-rose-700 dark:text-rose-400'
-                  }`}
-                >
-                  {evaluation.accuracy}%
-                </p>
+                <div className="text-right">
+                  <p
+                    className={`font-mono text-3xl font-semibold tabular-nums ${
+                      evaluation.isCorrect
+                        ? 'text-emerald-700 dark:text-emerald-400'
+                        : evaluation.accuracy >= 45
+                        ? 'text-amber-700 dark:text-amber-400'
+                        : 'text-rose-700 dark:text-rose-400'
+                    }`}
+                  >
+                    {evaluation.accuracy}%
+                  </p>
+                  <p className="text-[11px] text-slate-500 dark:text-slate-400">Meaning Accuracy</p>
+                </div>
               </div>
 
               <div className="h-2 w-full overflow-hidden rounded-full bg-slate-200 dark:bg-slate-800">
                 <div
                   className={`h-full transition-all duration-300 ${
-                    evaluation.accuracy >= 70
+                    evaluation.isCorrect
                       ? 'bg-emerald-600'
-                      : evaluation.accuracy >= 40
+                      : evaluation.accuracy >= 45
                       ? 'bg-amber-500'
                       : 'bg-rose-500'
                   }`}
@@ -432,14 +492,14 @@ export function DefinitionsModule({
               <div className="space-y-1.5 text-xs">
                 <p className="text-slate-700 dark:text-slate-300">
                   <strong className="text-emerald-700 dark:text-emerald-400">Matched ideas:</strong>{' '}
-                  {evaluation.matchedKeywords.length > 0
-                    ? evaluation.matchedKeywords.join(', ')
+                  {evaluation.matchedIdeas.length > 0
+                    ? evaluation.matchedIdeas.join(', ')
                     : 'None yet'}
                 </p>
-                {evaluation.missedKeywords.length > 0 && (
+                {evaluation.missedIdeas.length > 0 && (
                   <p className="text-slate-700 dark:text-slate-300">
-                    <strong className="text-rose-700 dark:text-rose-400">Key terms to include:</strong>{' '}
-                    {evaluation.missedKeywords.join(', ')}
+                    <strong className="text-rose-700 dark:text-rose-400">Ideas to add:</strong>{' '}
+                    {evaluation.missedIdeas.join(', ')}
                   </p>
                 )}
               </div>

@@ -14,6 +14,7 @@ export type ModuleTab =
   | 'readaloud'
   | 'verbs'
   | 'wordforms'
+  | 'affixes'
   | 'synant'
   | 'translation'
   | 'summary';
@@ -101,6 +102,29 @@ export interface GrammarRule {
   explanationEn: string;
   explanationAr: string;
   examples: { en: string; ar: string }[];
+  videoUrl?: string;
+  videoTitle?: string;
+}
+
+export interface PrefixOppositeEntry {
+  id: string;
+  word: string;
+  prefix: string;
+  opposite: string;
+  ruleHintEn: string;
+  ruleHintAr: string;
+  meaningAr: string;
+  oppositeMeaningAr: string;
+}
+
+export interface AffixBreakdownEntry {
+  id: string;
+  word: string;
+  prefix: string;
+  root: string;
+  suffix: string;
+  pos: PartOfSpeech;
+  meaningAr: string;
 }
 
 export interface UnitSummaryData {
@@ -167,6 +191,7 @@ export interface QuizQuestion {
   promptHighlight?: string;
   options: string[];
   correctIndex: number;
+  acceptedAnswers?: string[];
   explanationEn: string;
   explanationAr: string;
 }

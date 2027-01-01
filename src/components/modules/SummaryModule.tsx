@@ -4,11 +4,33 @@ import {
   ArrowRight,
   BookOpen,
   CheckCircle2,
+  ExternalLink,
+  PlayCircle,
   RotateCcw,
   XCircle,
 } from 'lucide-react';
 import { BacUnit, ExplanationMode, GrammarRule, ProgressState } from '../../types';
 import { buildGrammarLesson } from '../../utils/grammarTasksGenerator';
+
+function getYouTubeEmbedUrl(url: string): string | null {
+  try {
+    const parsed = new URL(url);
+    const host = parsed.hostname.replace(/^www\./, '');
+    let videoId = '';
+    if (host === 'youtu.be') {
+      videoId = parsed.pathname.slice(1).split('/')[0];
+    } else if (host === 'youtube.com' || host === 'm.youtube.com') {
+      videoId = parsed.searchParams.get('v') ?? '';
+      if (!videoId && parsed.pathname.startsWith('/embed/')) {
+        videoId = parsed.pathname.split('/embed/')[1]?.split('/')[0] ?? '';
+      }
+    }
+    if (!/^[A-Za-z0-9_-]{6,}$/.test(videoId)) return null;
+    return `https://www.youtube-nocookie.com/embed/${videoId}?rel=0`;
+  } catch {
+    return null;
+  }
+}
 
 interface SummaryModuleProps {
   unit: BacUnit;
@@ -103,6 +125,43 @@ export function SummaryModule({
             <span>Reset &amp; Reshuffle 50 Tasks</span>
           </button>
         </div>
+
+        {/* YouTube Video Lesson (when provided) */}
+        {activeRule.videoUrl && getYouTubeEmbedUrl(activeRule.videoUrl) && (
+          <section className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-hidden">
+            <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-4 border-b border-slate-200 dark:border-slate-800">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <PlayCircle className="h-5 w-5 text-[var(--unit-accent-text)] shrink-0" />
+                <div className="min-w-0">
+                  <p className="text-xs font-semibold text-[var(--unit-accent-text)]">
+                    Video Explanation
+                  </p>
+                  <h3 className="text-sm sm:text-base font-semibold text-slate-900 dark:text-slate-100 truncate">
+                    {activeRule.videoTitle ?? activeRule.title}
+                  </h3>
+                </div>
+              </div>
+              <a
+                href={activeRule.videoUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border border-slate-200 dark:border-slate-700 px-3 py-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:border-[var(--unit-accent)] hover:text-[var(--unit-accent-text)] transition-colors whitespace-nowrap shrink-0"
+              >
+                <span>Open on YouTube</span>
+                <ExternalLink className="h-3.5 w-3.5" />
+              </a>
+            </div>
+            <div className="aspect-video w-full bg-slate-950">
+              <iframe
+                src={getYouTubeEmbedUrl(activeRule.videoUrl)!}
+                title={activeRule.videoTitle ?? activeRule.title}
+                className="h-full w-full"
+                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+                allowFullScreen
+              />
+            </div>
+          </section>
+        )}
 
         {/* Full Grammar Explanation + Traps + Worked Examples */}
         <section className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 sm:p-8 space-y-5">
@@ -399,14 +458,26 @@ export function SummaryModule({
                       </p>
                     )}
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => openRule(rule)}
-                    className="inline-flex items-center gap-2 rounded-lg bg-[var(--unit-accent)] px-4 py-2 text-xs font-semibold text-[var(--unit-accent-contrast)] hover:bg-[var(--unit-accent-hover)] transition-colors cursor-pointer whitespace-nowrap shrink-0"
-                  >
-                    <BookOpen className="h-3.5 w-3.5" />
-                    <span>Study &amp; 50 Tasks</span>
-                  </button>
+                  <div className="flex flex-wrap items-center gap-2 shrink-0">
+                    {rule.videoUrl && (
+                      <button
+                        type="button"
+                        onClick={() => openRule(rule)}
+                        className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-[var(--unit-surface-tint)] px-3.5 py-2 text-xs font-semibold text-[var(--unit-accent-text)] hover:border-[var(--unit-accent)] transition-colors cursor-pointer whitespace-nowrap"
+                      >
+                        <PlayCircle className="h-3.5 w-3.5" />
+                        <span>Video Lesson</span>
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => openRule(rule)}
+                      className="inline-flex min-h-[38px] items-center gap-2 rounded-lg bg-[var(--unit-accent)] px-4 py-2 text-xs font-semibold text-[var(--unit-accent-contrast)] hover:bg-[var(--unit-accent-hover)] transition-colors cursor-pointer whitespace-nowrap"
+                    >
+                      <BookOpen className="h-3.5 w-3.5" />
+                      <span>Study &amp; 50 Tasks</span>
+                    </button>
+                  </div>
                 </div>
                 {showEn && (
                   <p className="text-sm text-slate-600 dark:text-slate-400">

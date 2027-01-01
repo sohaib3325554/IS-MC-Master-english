@@ -27,6 +27,7 @@ import { QuizModule } from './components/modules/QuizModule';
 import { DefinitionsModule } from './components/modules/DefinitionsModule';
 import { PastTenseModule } from './components/modules/PastTenseModule';
 import { WordFormsModule } from './components/modules/WordFormsModule';
+import { AffixesModule } from './components/modules/AffixesModule';
 import { SynonymsOppositesModule } from './components/modules/SynonymsOppositesModule';
 import { TranslationModule } from './components/modules/TranslationModule';
 import { SummaryModule } from './components/modules/SummaryModule';
@@ -225,6 +226,13 @@ export default function App() {
               )}
               {activeTab === 'wordforms' && (
                 <WordFormsModule
+                  key={activeUnit.id}
+                  unit={activeUnit}
+                  explanationMode={explanationMode}
+                />
+              )}
+              {activeTab === 'affixes' && (
+                <AffixesModule
                   key={activeUnit.id}
                   unit={activeUnit}
                   explanationMode={explanationMode}
