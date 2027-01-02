@@ -2,6 +2,7 @@ import { UNIT_PREFIX_OPPOSITES } from '../data/affixesData';
 import { BacUnit, ExplanationMode, QuizQuestion, UnitId } from '../types';
 import { buildGrammarLesson } from './grammarTasksGenerator';
 import { generateRandomizedQuiz } from './quizGenerator';
+import { getArabicPosLabel } from './arabicPos';
 
 export type ExamSectionId =
   | 'grammar'
@@ -138,6 +139,7 @@ function buildUnitPrefixQuestions(unit: BacUnit): ExamQuestion[] {
 
   for (const item of list) {
     const cleanRoot = item.word.trim();
+    const posAr = getArabicPosLabel(item.pos);
     const distractorPrefixes = shuffle(
       commonPrefixes.filter((p) => p !== item.prefix)
     ).slice(0, 3);
@@ -151,11 +153,11 @@ function buildUnitPrefixQuestions(unit: BacUnit): ExamQuestion[] {
       unitTitle: unit.title,
       promptEn: `Choose the correct OPPOSITE of "${item.word}" keeping the same root:`,
       promptHighlight: `${item.word} → Opposite (prefix)`,
-      promptAr: `اختر ضد كلمة "${item.word}" (${item.meaningAr}) بنفس الجذر:`,
+      promptAr: `اِخْتَرْ ضِدَّ كَلِمَةِ "${item.word}" (${posAr ? `${posAr} — ` : ''}${item.meaningAr}) بِنَفْسِ الجَذْرِ:`,
       options,
       correctIndex: options.indexOf(item.opposite),
       explanationEn: `${item.word} → ${item.opposite} (prefix "${item.prefix}"). ${item.ruleHintEn}`,
-      explanationAr: `${item.word} (${item.meaningAr}) ≠ ${item.opposite} (${item.oppositeMeaningAr}). ${item.ruleHintAr}`,
+      explanationAr: `${item.word} (${posAr ? `${posAr} — ` : ''}${item.meaningAr}) ≠ ${item.opposite} (${item.oppositeMeaningAr}). ${item.ruleHintAr}`,
     });
   }
   return shuffle(pool);

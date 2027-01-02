@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { CheckCircle2, Search, Shuffle, Volume2, XCircle } from 'lucide-react';
 import { BacUnit, ExplanationMode } from '../../types';
+import { matchesBilingualSearch } from '../../utils/arabicPos';
 
 interface PastTenseModuleProps {
   unit: BacUnit;
@@ -26,16 +27,17 @@ export function PastTenseModule({
   );
 
   const filteredVerbs = useMemo(() => {
-    const q = search.trim().toLowerCase();
+    const q = search.trim();
     return unit.verbs.filter((v) => {
       if (filter === 'irregular' && v.regular) return false;
       if (filter === 'regular' && !v.regular) return false;
       if (!q) return true;
       return (
-        v.base.toLowerCase().includes(q) ||
-        v.past.toLowerCase().includes(q) ||
-        v.participle.toLowerCase().includes(q) ||
-        v.meaningAr.includes(q)
+        matchesBilingualSearch(v.base, q) ||
+        matchesBilingualSearch(v.past, q) ||
+        matchesBilingualSearch(v.participle, q) ||
+        matchesBilingualSearch(v.meaningAr, q) ||
+        (v.synonymsAr?.some((s) => matchesBilingualSearch(s, q)) ?? false)
       );
     });
   }, [unit.verbs, filter, search]);
@@ -113,7 +115,10 @@ export function PastTenseModule({
             </p>
             {showAr && (
               <p className="mt-1 font-arabic text-base text-[var(--unit-accent-text)]" dir="rtl">
-                {currentDrillVerb.meaningAr}
+                {currentDrillVerb.meaningAr}{' '}
+                <span className="text-xs text-slate-500 dark:text-slate-400">
+                  ({currentDrillVerb.regular ? 'فِعْلٌ مُنْتَظَمٌ' : 'فِعْلٌ شَاذٌّ'})
+                </span>
               </p>
             )}
           </div>
@@ -242,8 +247,11 @@ export function PastTenseModule({
                       {verb.regular ? 'Regular' : 'Irregular'}
                     </td>
                     {showAr && (
-                      <td className="px-4 py-3 text-right font-arabic text-sm text-slate-800 dark:text-slate-200">
-                        {verb.meaningAr}
+                      <td className="px-4 py-3 text-right font-arabic text-sm text-slate-800 dark:text-slate-200" dir="rtl">
+                        <div>{verb.meaningAr}</div>
+                        <div className="text-[11px] text-slate-500 dark:text-slate-400">
+                          {verb.regular ? 'فِعْلٌ مُنْتَظَمٌ' : 'فِعْلٌ شَاذٌّ'}
+                        </div>
                       </td>
                     )}
                   </tr>

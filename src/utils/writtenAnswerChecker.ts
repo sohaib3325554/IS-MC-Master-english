@@ -1,3 +1,5 @@
+import { normalizeArabicText, stripArabicDiacritics } from './arabicPos';
+
 export interface WrittenCheckResult {
   isCorrect: boolean;
   status: 'correct' | 'wrong';
@@ -14,31 +16,39 @@ const STOP_WORDS = new Set([
   'to', 'of', 'in', 'on', 'at', 'for', 'with', 'by', 'as', 'or', 'and',
   'that', 'which', 'who', 'from', 'into', 'about', 'when', 'it', 'its',
   'this', 'these', 'those', 'their', 'one', 'someone', 'something',
+  'في', 'من', 'على', 'الى', 'عن', 'مع', 'او', 'و', 'ان', 'التي', 'الذي',
+  'هو', 'هي', 'ما', 'لا', 'كل', 'بشكل',
 ]);
 
 function normalizeText(raw: string): string {
-  return raw
-    .trim()
-    .toLowerCase()
-    // Strip Arabic diacritics (tashkeel) and tatweel
-    .replace(/[\u064B-\u065F\u0670\u0640]/g, '')
-    // Normalize Arabic Alef, Ta Marbuta, and Alif Maqsura
-    .replace(/[أإآٱ]/g, 'ا')
-    .replace(/ة/g, 'ه')
-    .replace(/ى/g, 'ي')
-    // Strip surrounding/common punctuation
-    .replace(/[.,!?;:"'()«»—–]/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim();
+  return normalizeArabicText(raw);
+}
+
+/**
+ * Produces an Arabic-aware stem key for short gloss comparison:
+ * strips leading definite article "ال" or verb prefix "أن " so
+ * "فساد" matches "الفَسَادُ" and "يقنع" matches "أَنْ يُقْنِعَ".
+ */
+function canonicalArabicGloss(norm: string): string {
+  if (!isArabicText(norm)) return norm;
+  const cleaned = norm
+    .replace(/^ان\s+/, '')
+    .split(' ')
+    .filter(Boolean)
+    .map((tok) => (tok.length >= 4 && tok.startsWith('ال') ? tok.slice(2) : tok))
+    .join(' ');
+  return cleaned || norm;
 }
 
 function keywordOverlapPct(userNorm: string, targetNorm: string): number {
   const targetTokens = targetNorm
     .split(' ')
-    .filter((w) => w.length >= 3 && !STOP_WORDS.has(w));
+    .filter((w) => w.length >= 3 && !STOP_WORDS.has(w))
+    .map((w) => (isArabicText(w) && w.length >= 4 && w.startsWith('ال') ? w.slice(2) : w));
   const userTokens = userNorm
     .split(' ')
-    .filter((w) => w.length >= 3 && !STOP_WORDS.has(w));
+    .filter((w) => w.length >= 3 && !STOP_WORDS.has(w))
+    .map((w) => (isArabicText(w) && w.length >= 4 && w.startsWith('ال') ? w.slice(2) : w));
   if (targetTokens.length === 0) return 0;
   let hits = 0;
   for (const t of targetTokens) {
@@ -56,21 +66,52 @@ export function isArabicText(text: string): boolean {
   return /[\u0600-\u06FF]/.test(text);
 }
 
+function splitCandidateList(raw: string): string[] {
+  const strippedParens = raw.replace(/\([^)]*\)/g, ' ');
+  const parts = raw
+    .split(/[\/،؛|]/)
+    .map((part) => part.trim())
+    .filter(Boolean);
+  // Also include parenthetical glosses & slash-split base without parentheses
+  const extraParts: string[] = [];
+  const parenMatches = raw.match(/\(([^)]+)\)/g);
+  if (parenMatches) {
+    for (const m of parenMatches) {
+      const inner = m.slice(1, -1).trim();
+      if (inner && inner.length >= 2) {
+        extraParts.push(...inner.split(/[\/،؛|,]/).map((p) => p.trim()).filter(Boolean));
+      }
+    }
+    const outside = strippedParens.replace(/\s+/g, ' ').trim();
+    if (outside) {
+      extraParts.push(...outside.split(/[\/،؛|]/).map((p) => p.trim()).filter(Boolean));
+    }
+  }
+  return Array.from(new Set([...parts, ...extraParts]));
+}
+
 export function buildWrittenHint(expected: string): string {
   const primary = expected.split('/')[0].trim();
   const words = primary.split(/\s+/).filter(Boolean);
   if (words.length >= 4) {
     const key = words.find((w) => w.length >= 4 && !STOP_WORDS.has(w.toLowerCase()));
+    if (isArabicText(primary)) {
+      const firstPlain = stripArabicDiacritics(words[0]);
+      const keyPlain = key ? stripArabicDiacritics(key) : '';
+      return keyPlain
+        ? `تَبْدَأُ بـ "${words[0]}" · كَلِمَةٌ مِفْتَاحِيَّةٌ تَبْدَأُ بـ "${keyPlain[0]}..." (${words.length} كَلِمَاتٍ)`
+        : `حَوَالَيْ ${words.length} كَلِمَاتٍ — تَبْدَأُ بـ "${firstPlain}"`;
+    }
     return key
       ? `Starts with "${words[0]}" · key word begins with "${key[0]}..." (${words.length} words)`
       : `About ${words.length} words — starts with "${words[0]}"`;
   }
   return words
     .map((w) => {
-      const clean = w.replace(/[.,!?;:"'()]/g, '');
+      const clean = stripArabicDiacritics(w).replace(/[.,!?;:"'()،؛؟]/g, '');
       if (clean.length <= 1) return clean;
       if (isArabicText(clean)) {
-        return `${clean[0]}… (${clean.length} حروف)`;
+        return `${clean[0]}… (${clean.length} حُرُوفٍ)`;
       }
       return `${clean[0]} ${'_ '.repeat(Math.min(clean.length - 1, 12)).trim()} (${clean.length} letters)`;
     })
@@ -83,26 +124,32 @@ export function checkWrittenAnswer(
   acceptedAlternatives: string[] = []
 ): WrittenCheckResult {
   const userNorm = normalizeText(userInput);
+  const userCanon = canonicalArabicGloss(userNorm);
   if (!userNorm) {
     return {
       isCorrect: false,
       status: 'wrong',
       feedbackEn: 'Wrong — please type your answer first.',
-      feedbackAr: 'خطأ — اكتب إجابتك أولاً.',
+      feedbackAr: 'خَطَأٌ — اُكْتُبْ إِجَابَتَكَ أَوَّلًا.',
     };
   }
 
-  const primaryCandidates = expected
-    .split('/')
-    .map((part) => part.trim())
-    .filter(Boolean);
-
+  const primaryCandidates = splitCandidateList(expected);
   const primarySet = new Set(primaryCandidates.map((c) => normalizeText(c)).filter(Boolean));
+  const primaryCanonSet = new Set(
+    Array.from(primarySet).map((c) => canonicalArabicGloss(c)).filter(Boolean)
+  );
+
+  // Track exact first primary display part vs alternate glosses listed in "expected"
+  const firstPrimaryNorm = normalizeText(expected.split('/')[0].trim());
+  const firstPrimaryCanon = canonicalArabicGloss(firstPrimaryNorm);
 
   const synonymCandidates = acceptedAlternatives
-    .flatMap((alt) => alt.split('/'))
-    .map((part) => part.trim())
-    .filter((part) => part && !primarySet.has(normalizeText(part)));
+    .flatMap((alt) => splitCandidateList(alt))
+    .filter((part) => {
+      const norm = normalizeText(part);
+      return norm && !primarySet.has(norm);
+    });
 
   const allCandidates = [...primaryCandidates, ...synonymCandidates];
 
@@ -114,11 +161,13 @@ export function checkWrittenAnswer(
   for (const cand of allCandidates) {
     const targetNorm = normalizeText(cand);
     if (!targetNorm) continue;
-    const isPrimary = primarySet.has(targetNorm);
+    const targetCanon = canonicalArabicGloss(targetNorm);
+    const isPrimary = primarySet.has(targetNorm) || primaryCanonSet.has(targetCanon);
+    const isExactMain = targetNorm === firstPrimaryNorm || targetCanon === firstPrimaryCanon;
 
-    if (userNorm === targetNorm) {
+    if (userNorm === targetNorm || (isArabicText(targetNorm) && userCanon === targetCanon)) {
       exactHit = true;
-      matchedSynonym = !isPrimary;
+      matchedSynonym = !isExactMain && (!isPrimary || primaryCandidates.length > 1);
       bestAccuracy = 100;
       break;
     }
@@ -131,12 +180,12 @@ export function checkWrittenAnswer(
     }
 
     // Handle Arabic phrase where user writes a matching key word from a multi-word gloss
-    if (isArabicText(targetNorm) && targetNorm.split(' ').length <= 3) {
-      const targetWords = targetNorm.split(' ');
-      if (targetWords.includes(userNorm) && userNorm.length >= 3) {
+    if (isArabicText(targetNorm) && targetCanon.split(' ').length <= 3) {
+      const targetWords = targetCanon.split(' ');
+      if (targetWords.includes(userCanon) && userCanon.length >= 3) {
         bestAccuracy = Math.max(bestAccuracy, 100);
         exactHit = true;
-        matchedSynonym = !isPrimary;
+        matchedSynonym = !isPrimary || targetWords.length > 1;
         break;
       }
     }
@@ -147,7 +196,7 @@ export function checkWrittenAnswer(
       isCorrect: true,
       status: 'correct',
       feedbackEn: matchedSynonym ? 'Right! (Accepted synonym)' : 'Right!',
-      feedbackAr: matchedSynonym ? 'صحيح! (مرادف مقبول)' : 'صحيح!',
+      feedbackAr: matchedSynonym ? 'صَحِيحٌ! (مُرَادِفٌ مَقْبُولٌ)' : 'صَحِيحٌ!',
     };
   }
 
@@ -155,6 +204,6 @@ export function checkWrittenAnswer(
     isCorrect: false,
     status: 'wrong',
     feedbackEn: 'Wrong',
-    feedbackAr: 'خطأ',
+    feedbackAr: 'خَطَأٌ',
   };
 }

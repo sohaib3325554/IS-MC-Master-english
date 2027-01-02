@@ -1,5 +1,6 @@
 import { ReadAloudItem } from '../data/readAloudData';
 import { BacUnit, VocabEntry } from '../types';
+import { getArabicPosLabel } from './arabicPos';
 
 function inferStressHint(word: string, pos: string): string {
   const clean = word.trim();
@@ -27,6 +28,7 @@ function inferStressHint(word: string, pos: string): string {
 
 function buildWordItem(entry: VocabEntry, unitId: string): ReadAloudItem {
   const stressHint = inferStressHint(entry.word, entry.pos);
+  const posAr = getArabicPosLabel(entry.pos);
   return {
     id: `${unitId}-ra-w-${entry.id}`,
     kind: 'word',
@@ -34,8 +36,8 @@ function buildWordItem(entry: VocabEntry, unitId: string): ReadAloudItem {
     phoneticHint: entry.phonetic ? entry.phonetic : `/${entry.word.toLowerCase()}/`,
     stressHint,
     tipEn: `${entry.definitionEn}. ${stressHint}`,
-    tipAr: `${entry.meaningAr} — ${entry.explanationAr}`,
-    meaningAr: entry.meaningAr,
+    tipAr: `${entry.meaningAr} (${posAr}) — ${entry.explanationAr}`,
+    meaningAr: `${entry.meaningAr} (${posAr})`,
     focusTag: `${entry.pos} · ${entry.category}`,
   };
 }
@@ -50,17 +52,20 @@ export function buildUnitReadAloudData(unit: BacUnit): {
 
   const vocabSentences: ReadAloudItem[] = unit.vocab
     .filter((entry) => entry.exampleEn && entry.exampleEn.trim().length > 0)
-    .map((entry) => ({
-      id: `${unit.id}-ra-s-${entry.id}`,
-      kind: 'sentence',
-      text: entry.exampleEn,
-      phoneticHint: `Focus word: ${entry.word}${entry.phonetic ? ` (${entry.phonetic})` : ''}`,
-      stressHint: 'Pause slightly at commas and keep steady sentence rhythm.',
-      tipEn: `Key term “${entry.word}”: ${entry.definitionEn}. Read at a calm pace.`,
-      tipAr: `الكلمة المفتاحية «${entry.word}» تعني: ${entry.meaningAr}. اقرأ الجملة بهدوء ووضوح.`,
-      meaningAr: entry.exampleAr || entry.meaningAr,
-      focusTag: entry.category,
-    }));
+    .map((entry) => {
+      const posAr = getArabicPosLabel(entry.pos);
+      return {
+        id: `${unit.id}-ra-s-${entry.id}`,
+        kind: 'sentence' as const,
+        text: entry.exampleEn,
+        phoneticHint: `Focus word: ${entry.word}${entry.phonetic ? ` (${entry.phonetic})` : ''}`,
+        stressHint: 'Pause slightly at commas and keep steady sentence rhythm.',
+        tipEn: `Key term “${entry.word}”: ${entry.definitionEn}. Read at a calm pace.`,
+        tipAr: `الكَلِمَةُ المِفْتَاحِيَّةُ «${entry.word}» (${posAr}) تَعْنِي: ${entry.meaningAr}. اِقْرَأِ الجُمْلَةَ بِهُدُوءٍ وَوُضُوحٍ.`,
+        meaningAr: entry.exampleAr || `${entry.meaningAr} (${posAr})`,
+        focusTag: entry.category,
+      };
+    });
 
   const phraseSentences: ReadAloudItem[] = unit.phrases.map((phrase) => ({
     id: `${unit.id}-ra-p-${phrase.id}`,

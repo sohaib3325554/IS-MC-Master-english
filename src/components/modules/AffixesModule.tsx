@@ -23,6 +23,7 @@ import {
   UNIT_PREFIX_OPPOSITES,
 } from '../../data/affixesData';
 import { playAnswerSound } from '../../utils/feedbackEffects';
+import { getArabicPosLabel, matchesBilingualSearch } from '../../utils/arabicPos';
 
 interface AffixesModuleProps {
   unit: BacUnit;
@@ -82,30 +83,30 @@ export function AffixesModule({ unit, explanationMode }: AffixesModuleProps) {
   }, [oppositesList]);
 
   const filteredOpposites = useMemo(() => {
-    const q = search.trim().toLowerCase();
+    const q = search.trim();
     return oppositesList.filter((item) => {
       if (prefixFilter !== 'all' && item.prefix !== prefixFilter) return false;
       if (!q) return true;
       return (
-        item.word.toLowerCase().includes(q) ||
-        item.opposite.toLowerCase().includes(q) ||
-        item.prefix.toLowerCase().includes(q) ||
-        item.meaningAr.includes(q) ||
-        item.oppositeMeaningAr.includes(q)
+        matchesBilingualSearch(item.word, q) ||
+        matchesBilingualSearch(item.opposite, q) ||
+        matchesBilingualSearch(item.prefix, q) ||
+        matchesBilingualSearch(item.meaningAr, q) ||
+        matchesBilingualSearch(item.oppositeMeaningAr, q)
       );
     });
   }, [oppositesList, prefixFilter, search]);
 
   const filteredBreakdowns = useMemo(() => {
-    const q = search.trim().toLowerCase();
+    const q = search.trim();
     if (!q) return breakdownList;
     return breakdownList.filter(
       (item) =>
-        item.word.toLowerCase().includes(q) ||
-        item.prefix.toLowerCase().includes(q) ||
-        item.root.toLowerCase().includes(q) ||
-        item.suffix.toLowerCase().includes(q) ||
-        item.meaningAr.includes(q)
+        matchesBilingualSearch(item.word, q) ||
+        matchesBilingualSearch(item.prefix, q) ||
+        matchesBilingualSearch(item.root, q) ||
+        matchesBilingualSearch(item.suffix, q) ||
+        matchesBilingualSearch(item.meaningAr, q)
     );
   }, [breakdownList, search]);
 
@@ -384,6 +385,11 @@ export function AffixesModule({ unit, explanationMode }: AffixesModuleProps) {
                       <strong className="text-slate-900 dark:text-slate-100">
                         {item.oppositeMeaningAr}
                       </strong>
+                      {item.pos && (
+                        <div className="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400">
+                          {getArabicPosLabel(item.pos)}
+                        </div>
+                      )}
                     </td>
                   </tr>
                 ))}
@@ -477,7 +483,10 @@ export function AffixesModule({ unit, explanationMode }: AffixesModuleProps) {
                         {isHidden ? '•••' : item.suffix || '—'}
                       </td>
                       <td className="px-4 py-3.5 text-right font-arabic text-xs text-slate-700 dark:text-slate-300" dir="rtl">
-                        {item.meaningAr}
+                        <div>{item.meaningAr}</div>
+                        <div className="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400">
+                          {getArabicPosLabel(item.pos)}
+                        </div>
                       </td>
                     </tr>
                   );
@@ -563,6 +572,11 @@ export function AffixesModule({ unit, explanationMode }: AffixesModuleProps) {
                 {showAr && (
                   <p className="font-arabic text-base text-[var(--unit-accent-text)]" dir="rtl">
                     {currentOpp.meaningAr}
+                    {currentOpp.pos && (
+                      <span className="mr-2 text-xs text-slate-500 dark:text-slate-400">
+                        ({getArabicPosLabel(currentOpp.pos)})
+                      </span>
+                    )}
                   </p>
                 )}
               </div>
@@ -710,6 +724,9 @@ export function AffixesModule({ unit, explanationMode }: AffixesModuleProps) {
                 {showAr && (
                   <p className="font-arabic text-base text-[var(--unit-accent-text)]" dir="rtl">
                     {currentSplit.meaningAr}
+                    <span className="mr-2 text-xs text-slate-500 dark:text-slate-400">
+                      ({getArabicPosLabel(currentSplit.pos)})
+                    </span>
                   </p>
                 )}
               </div>

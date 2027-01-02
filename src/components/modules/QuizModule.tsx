@@ -20,6 +20,7 @@ import {
   isArabicText,
   WrittenCheckResult,
 } from '../../utils/writtenAnswerChecker';
+import { getArabicPosLabel, normalizeArabicText } from '../../utils/arabicPos';
 
 interface QuizModuleProps {
   unit: BacUnit;
@@ -173,7 +174,8 @@ export function QuizModule({
       return;
     }
 
-    const norm = (s: string) => s.trim().toLowerCase();
+    const norm = (s: string) =>
+      isArabicText(s) ? normalizeArabicText(s) : s.trim().toLowerCase();
     const extraSynonyms: string[] = [];
     const expectedNorm = norm(expectedAnswer);
     const isDefinitionExplanation = currentQuestion.categoryLabel === 'Term → Definition';
@@ -184,10 +186,36 @@ export function QuizModule({
       currentQuestion.category === 'context';
 
     if (isMeaningCategory) {
+      const expectsArHere = isArabicText(expectedAnswer);
       if (currentQuestion.categoryLabel === 'Opposite') {
         for (const s of unit.synAnts) {
           if (s.opposites.some((opp) => norm(opp) === expectedNorm)) {
             extraSynonyms.push(...s.opposites);
+          }
+        }
+      } else if (expectsArHere) {
+        const splitGloss = (text: string) =>
+          text
+            .split(/[/،؛|]+/)
+            .map((p) => p.trim())
+            .filter(Boolean);
+
+        for (const v of unit.vocab) {
+          const allAr = [v.meaningAr, ...splitGloss(v.meaningAr), ...(v.synonymsAr ?? [])];
+          if (allAr.some((ar) => norm(ar) === expectedNorm)) {
+            extraSynonyms.push(...allAr);
+          }
+        }
+        for (const verb of unit.verbs) {
+          const allAr = [verb.meaningAr, ...splitGloss(verb.meaningAr), ...(verb.synonymsAr ?? [])];
+          if (allAr.some((ar) => norm(ar) === expectedNorm)) {
+            extraSynonyms.push(...allAr);
+          }
+        }
+        for (const s of unit.synAnts) {
+          const allAr = [s.meaningAr, ...splitGloss(s.meaningAr), ...(s.synonymsAr ?? [])];
+          if (allAr.some((ar) => norm(ar) === expectedNorm)) {
+            extraSynonyms.push(...allAr);
           }
         }
       } else {
@@ -230,7 +258,7 @@ export function QuizModule({
               status: 'correct',
               accuracy: 100,
               feedbackEn: 'Right! Exact match with the model definition.',
-              feedbackAr: 'صحيح! تطابق تام مع التعريف النموذجي.',
+              feedbackAr: 'صَحِيحٌ! تَطَابُقٌ تَامٌّ مَعَ التَّعْرِيفِ النَّمُوذَجِيِّ.',
             }
           : localRes,
         trimmed
@@ -265,8 +293,8 @@ export function QuizModule({
             ? `Right! ${aiRes.feedbackEn}`
             : `Wrong. ${aiRes.feedbackEn}`,
           feedbackAr: aiRes.isCorrect
-            ? `صحيح! ${aiRes.feedbackAr}`
-            : `خطأ. ${aiRes.feedbackAr}`,
+            ? `صَحِيحٌ! ${aiRes.feedbackAr}`
+            : `خَطَأٌ. ${aiRes.feedbackAr}`,
         },
         trimmed
       );
@@ -289,7 +317,7 @@ export function QuizModule({
       isCorrect: false,
       status: 'wrong',
       feedbackEn: 'Wrong — answer revealed',
-      feedbackAr: 'خطأ — تم إظهار الإجابة',
+      feedbackAr: 'خَطَأٌ — تَمَّ إِظْهَارُ الإِجَابَةِ',
     });
     setEvalError(null);
     setStreak(0);
@@ -601,6 +629,11 @@ export function QuizModule({
                 {currentQuestion.promptHighlight}
               </p>
             )}
+            {showArabic && currentQuestion.targetPos && (
+              <p className="font-arabic text-sm font-semibold text-[var(--unit-accent-text)]" dir="rtl">
+                نَوْعُ الكَلِمَةِ: {getArabicPosLabel(currentQuestion.targetPos)}
+              </p>
+            )}
             {explanationMode === 'ar' && currentQuestion.promptAr && (
               <p className="font-arabic text-base text-[var(--unit-accent-text)]" dir="rtl">
                 {currentQuestion.promptAr}
@@ -626,7 +659,7 @@ export function QuizModule({
                     currentQuestion.categoryLabel === 'Term → Definition'
                       ? 'Explain the meaning in your own words...'
                       : expectsArabic
-                      ? 'اكتب الإجابة الصحيحة هنا...'
+                      ? 'اُكْتُبِ الإِجَابَةَ أَوْ مُرَادِفًا صَحِيحًا بِالعَرَبِيَّةِ...'
                       : 'Type your answer or a synonym...'
                   }
                   className={`flex-1 min-h-[48px] rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/70 px-4 py-3 text-sm sm:text-base text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:border-[var(--unit-accent)] focus:outline-none disabled:opacity-75 ${

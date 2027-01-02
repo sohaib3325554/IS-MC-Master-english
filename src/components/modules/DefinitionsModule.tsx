@@ -14,6 +14,7 @@ import {
 import { BacUnit, DefinitionScoreEntry, ExplanationMode, ProgressState } from '../../types';
 import { evaluateMeaningWithAI, MeaningEvaluationResult } from '../../utils/aiMeaningEvaluator';
 import { playAnswerSound } from '../../utils/feedbackEffects';
+import { getArabicPosLabel, matchesBilingualSearch } from '../../utils/arabicPos';
 
 interface DefinitionsModuleProps {
   unit: BacUnit;
@@ -65,16 +66,17 @@ export function DefinitionsModule({
   }, [unit.vocab]);
 
   const filtered = useMemo(() => {
-    const q = search.trim().toLowerCase();
+    const q = search.trim();
     return unit.vocab.filter((v) => {
       const catMatch = category === 'All' || v.category === category;
       if (!catMatch) return false;
       if (!q) return true;
       return (
-        v.word.toLowerCase().includes(q) ||
-        v.definitionEn.toLowerCase().includes(q) ||
-        v.meaningAr.includes(q) ||
-        v.synonyms.some((s) => s.toLowerCase().includes(q))
+        matchesBilingualSearch(v.word, q) ||
+        matchesBilingualSearch(v.definitionEn, q) ||
+        matchesBilingualSearch(v.meaningAr, q) ||
+        (v.synonymsAr?.some((s) => matchesBilingualSearch(s, q)) ?? false) ||
+        v.synonyms.some((s) => matchesBilingualSearch(s, q))
       );
     });
   }, [unit.vocab, search, category]);
@@ -383,7 +385,9 @@ export function DefinitionsModule({
               onClick={() => setShowHintAr((h) => !h)}
               className="mt-1 text-xs font-semibold text-[var(--unit-accent-text)] hover:underline cursor-pointer"
             >
-              {showHintAr ? `Hint: ${gameWord.meaningAr}` : 'Show Arabic hint'}
+              {showHintAr
+                ? `Hint: ${gameWord.meaningAr} (${getArabicPosLabel(gameWord.pos)})`
+                : 'Show Arabic hint'}
             </button>
           </div>
 
@@ -539,7 +543,7 @@ export function DefinitionsModule({
                 <p className="text-slate-900 dark:text-slate-100">{gameWord.definitionEn}</p>
                 {showAr && (
                   <p className="font-arabic text-sm text-slate-700 dark:text-slate-300" dir="rtl">
-                    {gameWord.meaningAr} — {gameWord.explanationAr}
+                    {gameWord.meaningAr} ({getArabicPosLabel(gameWord.pos)}) — {gameWord.explanationAr}
                   </p>
                 )}
               </div>
@@ -580,6 +584,9 @@ export function DefinitionsModule({
                   {explanationMode === 'ar' && (
                     <p className="mt-3 font-arabic text-xl text-[var(--unit-accent-text)]" dir="rtl">
                       {activeCard.meaningAr}
+                      <span className="mr-2 text-sm text-slate-500 dark:text-slate-400">
+                        ({getArabicPosLabel(activeCard.pos)})
+                      </span>
                     </p>
                   )}
                 </div>
@@ -589,7 +596,10 @@ export function DefinitionsModule({
                     {activeCard.word}
                     {showAr && (
                       <span className="font-arabic ml-3 text-lg text-[var(--unit-accent-text)]">
-                        {activeCard.meaningAr}
+                        {activeCard.meaningAr}{' '}
+                        <span className="text-xs text-slate-500 dark:text-slate-400">
+                          ({getArabicPosLabel(activeCard.pos)})
+                        </span>
                       </span>
                     )}
                   </p>
@@ -677,8 +687,11 @@ export function DefinitionsModule({
                         {entry.word}
                       </h3>
                       {showAr && (
-                        <span className="font-arabic text-base font-semibold text-[var(--unit-accent-text)]">
+                        <span className="font-arabic text-base font-semibold text-[var(--unit-accent-text)]" dir="rtl">
                           {entry.meaningAr}
+                          <span className="mr-1.5 text-xs font-medium text-slate-500 dark:text-slate-400">
+                            ({getArabicPosLabel(entry.pos)})
+                          </span>
                         </span>
                       )}
                       {scoreEntry && (
@@ -748,6 +761,12 @@ export function DefinitionsModule({
                     <span className="font-semibold text-slate-800 dark:text-slate-200">Opposites:</span>{' '}
                     {entry.opposites.join(', ')}
                   </p>
+                  {showAr && entry.synonymsAr && entry.synonymsAr.length > 0 && (
+                    <p className="font-arabic text-slate-700 dark:text-slate-300" dir="rtl">
+                      <span className="font-semibold text-slate-900 dark:text-slate-100">مُرَادِفَاتٌ عَرَبِيَّةٌ مَقْبُولَةٌ:</span>{' '}
+                      {entry.synonymsAr.join('، ')}
+                    </p>
+                  )}
                 </div>
               </article>
             );

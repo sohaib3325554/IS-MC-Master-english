@@ -38,6 +38,7 @@ export interface VocabEntry {
   exampleEn: string;
   exampleAr: string;
   synonyms: string[];
+  synonymsAr?: string[];
   opposites: string[];
   family?: {
     noun?: string;
@@ -55,6 +56,7 @@ export interface VerbEntry {
   regular: boolean;
   edSound?: EdPronunciation;
   meaningAr: string;
+  synonymsAr?: string[];
   definitionEn: string;
   exampleEn: string;
 }
@@ -75,6 +77,7 @@ export interface SynAntEntry {
   word: string;
   pos: PartOfSpeech;
   meaningAr: string;
+  synonymsAr?: string[];
   synonyms: string[];
   opposites: string[];
   exampleEn: string;
@@ -116,6 +119,7 @@ export interface PrefixOppositeEntry {
   ruleHintAr: string;
   meaningAr: string;
   oppositeMeaningAr: string;
+  pos?: PartOfSpeech;
 }
 
 export interface AffixBreakdownEntry {
@@ -190,6 +194,7 @@ export interface QuizQuestion {
   promptEn: string;
   promptAr?: string;
   promptHighlight?: string;
+  targetPos?: PartOfSpeech;
   options: string[];
   correctIndex: number;
   acceptedAnswers?: string[];

@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { CheckCircle2, Search, Shuffle, XCircle } from 'lucide-react';
 import { BacUnit, ExplanationMode } from '../../types';
+import { getArabicPosLabel, matchesBilingualSearch } from '../../utils/arabicPos';
 
 interface SynonymsOppositesModuleProps {
   unit: BacUnit;
@@ -17,14 +18,15 @@ export function SynonymsOppositesModule({
   const [picked, setPicked] = useState<string | null>(null);
 
   const filtered = useMemo(() => {
-    const q = search.trim().toLowerCase();
+    const q = search.trim();
     if (!q) return unit.synAnts;
     return unit.synAnts.filter(
       (item) =>
-        item.word.toLowerCase().includes(q) ||
-        item.meaningAr.includes(q) ||
-        item.synonyms.some((s) => s.toLowerCase().includes(q)) ||
-        item.opposites.some((o) => o.toLowerCase().includes(q))
+        matchesBilingualSearch(item.word, q) ||
+        matchesBilingualSearch(item.meaningAr, q) ||
+        (item.synonymsAr?.some((s) => matchesBilingualSearch(s, q)) ?? false) ||
+        item.synonyms.some((s) => matchesBilingualSearch(s, q)) ||
+        item.opposites.some((o) => matchesBilingualSearch(o, q))
     );
   }, [unit.synAnts, search]);
 
@@ -91,7 +93,10 @@ export function SynonymsOppositesModule({
             </p>
             {showAr && (
               <p className="mt-1 font-arabic text-base text-[var(--unit-accent-text)]" dir="rtl">
-                {active.entry.meaningAr}
+                {active.entry.meaningAr}{' '}
+                <span className="text-xs text-slate-500 dark:text-slate-400">
+                  ({getArabicPosLabel(active.entry.pos)})
+                </span>
               </p>
             )}
           </div>
@@ -187,8 +192,18 @@ export function SynonymsOppositesModule({
                       {item.opposites.join(', ')}
                     </td>
                     {showAr && (
-                      <td className="px-4 py-3 text-right font-arabic text-sm text-slate-800 dark:text-slate-200">
-                        {item.meaningAr}
+                      <td className="px-4 py-3 text-right font-arabic text-sm text-slate-800 dark:text-slate-200" dir="rtl">
+                        <div>
+                          {item.meaningAr}{' '}
+                          <span className="text-[11px] text-slate-500 dark:text-slate-400">
+                            ({getArabicPosLabel(item.pos)})
+                          </span>
+                        </div>
+                        {item.synonymsAr && item.synonymsAr.length > 0 && (
+                          <div className="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400">
+                            مُرَادِفَاتٌ: {item.synonymsAr.join('، ')}
+                          </div>
+                        )}
                       </td>
                     )}
                   </tr>

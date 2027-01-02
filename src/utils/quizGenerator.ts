@@ -1,4 +1,5 @@
 import { BacUnit, QuizCategory, QuizQuestion } from '../types';
+import { getArabicPosLabel } from './arabicPos';
 
 function shuffle<T>(items: T[]): T[] {
   const arr = [...items];
@@ -46,37 +47,41 @@ function buildDefinitionQuestions(unit: BacUnit): QuizQuestion[] {
   const allWords = unit.vocab.map((v) => v.word);
   const allDefs = unit.vocab.map((v) => v.definitionEn);
   const forward = shuffle(unit.vocab).map((entry) => {
+    const posAr = getArabicPosLabel(entry.pos);
     const distractors = pickDistractors(entry.word, allWords, 3, entry.synonyms);
     const { options, correctIndex } = makeOptions(entry.word, distractors);
     return {
       id: `def-${entry.id}-${Math.random().toString(36).slice(2, 6)}`,
       category: 'definitions' as const,
       categoryLabel: 'Definition → Term',
+      targetPos: entry.pos,
       promptEn: 'Which B2 term best matches this definition?',
       promptHighlight: entry.definitionEn,
-      promptAr: entry.explanationAr,
+      promptAr: `(${posAr}) ${entry.explanationAr}`,
       options,
       correctIndex,
       acceptedAnswers: [entry.word, ...entry.synonyms],
       explanationEn: entry.explanationEn,
-      explanationAr: `${entry.word} — ${entry.meaningAr}: ${entry.explanationAr}`,
+      explanationAr: `${entry.word} (${posAr}) — ${entry.meaningAr}: ${entry.explanationAr}`,
     };
   });
 
   const reverse = shuffle(unit.vocab).map((entry) => {
+    const posAr = getArabicPosLabel(entry.pos);
     const distractors = pickDistractors(entry.definitionEn, allDefs, 3);
     const { options, correctIndex } = makeOptions(entry.definitionEn, distractors);
     return {
       id: `rdef-${entry.id}-${Math.random().toString(36).slice(2, 6)}`,
       category: 'definitions' as const,
       categoryLabel: 'Term → Definition',
+      targetPos: entry.pos,
       promptEn: 'Which explanation accurately defines this term?',
       promptHighlight: `${entry.word} (${entry.pos})`,
-      promptAr: `المعنى: ${entry.meaningAr}`,
+      promptAr: `المَعْنَى (${posAr}): ${entry.meaningAr}`,
       options,
       correctIndex,
       explanationEn: entry.explanationEn,
-      explanationAr: `${entry.word} — ${entry.meaningAr}: ${entry.explanationAr}`,
+      explanationAr: `${entry.word} (${posAr}) — ${entry.meaningAr}: ${entry.explanationAr}`,
     };
   });
 
@@ -94,15 +99,16 @@ function buildVerbQuestions(unit: BacUnit): QuizQuestion[] {
       id: `verb-p-${verb.id}-${Math.random().toString(36).slice(2, 6)}`,
       category: 'verbs' as const,
       categoryLabel: 'Past Simple (V2)',
+      targetPos: 'verb' as const,
       promptEn: `Choose the correct Past Simple form of "${verb.base}":`,
       promptHighlight: `to ${verb.base} → Past Simple`,
-      promptAr: `المعنى: ${verb.meaningAr}`,
+      promptAr: `المَعْنَى (فِعْلٌ): ${verb.meaningAr}`,
       options,
       correctIndex,
       explanationEn: `${verb.base} / ${verb.past} / ${verb.participle}${
         verb.regular ? ' (regular verb)' : ' (irregular verb)'
       }. Example: ${verb.exampleEn}`,
-      explanationAr: `التصريف الصحيح للفعل "${verb.base}" (${verb.meaningAr}) في الماضي البسيط هو: ${verb.past}`,
+      explanationAr: `التَّصْرِيفُ الصَّحِيحُ لِلْفِعْلِ "${verb.base}" (فِعْلٌ — ${verb.meaningAr}) فِي المَاضِي البَسِيطِ هُوَ: ${verb.past}`,
     };
   });
 
@@ -116,13 +122,14 @@ function buildVerbQuestions(unit: BacUnit): QuizQuestion[] {
         id: `verb-pp-${verb.id}-${Math.random().toString(36).slice(2, 6)}`,
         category: 'verbs' as const,
         categoryLabel: 'Past Participle (V3)',
+        targetPos: 'verb' as const,
         promptEn: `Choose the Past Participle (V3) of "${verb.base}":`,
         promptHighlight: `have / had + ${verb.base} (V3)`,
-        promptAr: `المعنى: ${verb.meaningAr}`,
+        promptAr: `المَعْنَى (فِعْلٌ): ${verb.meaningAr}`,
         options,
         correctIndex,
         explanationEn: `Principal parts: ${verb.base} — ${verb.past} — ${verb.participle}.`,
-        explanationAr: `اسم المفعول (V3) للفعل "${verb.base}" هو: ${verb.participle}`,
+        explanationAr: `اِسْمُ المَفْعُولِ (V3) لِلْفِعْلِ "${verb.base}" (فِعْلٌ — ${verb.meaningAr}) هُوَ: ${verb.participle}`,
       };
     });
 
@@ -396,16 +403,19 @@ function buildWordFormQuestions(unit: BacUnit): QuizQuestion[] {
         id: `wf-${wf.id}-${slot.label}-${Math.random().toString(36).slice(2, 6)}`,
         category: 'wordforms',
         categoryLabel: 'Word Formation',
+        targetPos: slot.label,
         promptEn: `Choose the correct ${slot.label.toUpperCase()} form for "${wf.concept}":`,
         promptHighlight: `${wf.concept} → (${slot.label})`,
-        promptAr: `اختر الصيغة الصحيحة (${slot.label === 'noun' ? 'اسم' : slot.label === 'verb' ? 'فعل' : 'صفة'}) لـ: ${wf.meaningAr}`,
+        promptAr: `اِخْتَرِ الصِّيغَةَ الصَّحِيحَةَ (${getArabicPosLabel(slot.label)}) لِـ: ${wf.meaningAr}`,
         options,
         correctIndex,
         acceptedAnswers: slotAlternates,
         explanationEn: `Correct word family: Verb "${wf.verb}" · Noun "${wf.noun}" · Adjective "${wf.adjective}"${
           wf.adverb ? ` · Adverb "${wf.adverb}"` : ''
         }. Watch the suffix carefully — the other options are look-alike distractors.`,
-        explanationAr: `عائلة الكلمة الصحيحة (${wf.meaningAr}): فعل (${wf.verb})، اسم (${wf.noun})، صفة (${wf.adjective}). انتبه للّاحقة الصحيحة لأن الخيارات الأخرى متشابهة شكلاً.`,
+        explanationAr: `عَائِلَةُ الكَلِمَةِ الصَّحِيحَةُ (${wf.meaningAr}): فِعْلٌ (${wf.verb})، اِسْمٌ (${wf.noun})، صِفَةٌ (${wf.adjective})${
+          wf.adverb ? `، ظَرْفٌ (${wf.adverb})` : ''
+        }. اِنْتَبِهْ لِلّاحِقَةِ الصَّحِيحَةِ لِأَنَّ الخِيَارَاتِ الأُخْرَى مُتَشَابِهَةٌ شَكْلًا.`,
       });
     }
   }
@@ -417,6 +427,7 @@ function buildSynAntQuestions(unit: BacUnit): QuizQuestion[] {
   const allWords = unit.synAnts.flatMap((s) => [s.word, ...s.synonyms, ...s.opposites]);
 
   for (const item of shuffle(unit.synAnts)) {
+    const posAr = getArabicPosLabel(item.pos);
     if (item.synonyms.length > 0) {
       const correct = item.synonyms[0];
       const distractors = pickDistractors(correct, allWords, 3, [item.word, ...item.synonyms]);
@@ -425,14 +436,15 @@ function buildSynAntQuestions(unit: BacUnit): QuizQuestion[] {
         id: `syn-${item.id}-${Math.random().toString(36).slice(2, 6)}`,
         category: 'synant',
         categoryLabel: 'Synonym',
+        targetPos: item.pos,
         promptEn: `Which word is closest in meaning (SYNONYM) to "${item.word}"?`,
         promptHighlight: `${item.word} (=)`,
-        promptAr: `مرادف كلمة "${item.word}" (${item.meaningAr})`,
+        promptAr: `مُرَادِفُ كَلِمَةِ "${item.word}" (${posAr} — ${item.meaningAr})`,
         options,
         correctIndex,
         acceptedAnswers: [...item.synonyms],
         explanationEn: `Synonyms of "${item.word}": ${item.synonyms.join(', ')}.`,
-        explanationAr: `"${item.word}" (${item.meaningAr}) — المرادفات: ${item.synonyms.join('، ')}.`,
+        explanationAr: `"${item.word}" (${posAr} — ${item.meaningAr}) — المُرَادِفَاتُ: ${item.synonyms.join('، ')}.`,
       });
     }
     if (item.opposites.length > 0) {
@@ -443,14 +455,15 @@ function buildSynAntQuestions(unit: BacUnit): QuizQuestion[] {
         id: `ant-${item.id}-${Math.random().toString(36).slice(2, 6)}`,
         category: 'synant',
         categoryLabel: 'Opposite',
+        targetPos: item.pos,
         promptEn: `Which word is the OPPOSITE (antonym) of "${item.word}"?`,
         promptHighlight: `${item.word} (≠)`,
-        promptAr: `مضاد كلمة "${item.word}" (${item.meaningAr})`,
+        promptAr: `مُضَادُّ كَلِمَةِ "${item.word}" (${posAr} — ${item.meaningAr})`,
         options,
         correctIndex,
         acceptedAnswers: [...item.opposites],
         explanationEn: `Opposites of "${item.word}": ${item.opposites.join(', ')}.`,
-        explanationAr: `"${item.word}" (${item.meaningAr}) — المضادات: ${item.opposites.join('، ')}.`,
+        explanationAr: `"${item.word}" (${posAr} — ${item.meaningAr}) — المُضَادَّاتُ: ${item.opposites.join('، ')}.`,
       });
     }
   }
@@ -462,37 +475,49 @@ function buildTranslationQuestions(unit: BacUnit): QuizQuestion[] {
   const allEnglish = unit.vocab.map((v) => v.word);
 
   const enToAr = shuffle(unit.vocab).map((entry) => {
+    const posAr = getArabicPosLabel(entry.pos);
     const distractors = pickDistractors(entry.meaningAr, allArabic, 3);
     const { options, correctIndex } = makeOptions(entry.meaningAr, distractors);
+    const acceptedAr = Array.from(
+      new Set([entry.meaningAr, ...(entry.synonymsAr ?? [])])
+    );
     return {
       id: `tr-ea-${entry.id}-${Math.random().toString(36).slice(2, 6)}`,
       category: 'translation' as const,
       categoryLabel: 'EN → AR Translation',
+      targetPos: entry.pos,
       promptEn: 'Choose the most accurate Arabic translation:',
       promptHighlight: `${entry.word} (${entry.pos})`,
-      promptAr: entry.definitionEn,
+      promptAr: `(${posAr}) ${entry.definitionEn}`,
       options,
       correctIndex,
+      acceptedAnswers: acceptedAr,
       explanationEn: `"${entry.word}" means: ${entry.definitionEn}`,
-      explanationAr: `${entry.word} = ${entry.meaningAr} — ${entry.explanationAr}`,
+      explanationAr: `${entry.word} (${posAr}) = ${entry.meaningAr}${
+        entry.synonymsAr && entry.synonymsAr.length > 0
+          ? ` — مُرَادِفَاتٌ مَقْبُولَةٌ: ${entry.synonymsAr.join('، ')}`
+          : ''
+      } — ${entry.explanationAr}`,
     };
   });
 
   const arToEn = shuffle(unit.vocab).map((entry) => {
+    const posAr = getArabicPosLabel(entry.pos);
     const distractors = pickDistractors(entry.word, allEnglish, 3, entry.synonyms);
     const { options, correctIndex } = makeOptions(entry.word, distractors);
     return {
       id: `tr-ae-${entry.id}-${Math.random().toString(36).slice(2, 6)}`,
       category: 'translation' as const,
       categoryLabel: 'AR → EN Translation',
+      targetPos: entry.pos,
       promptEn: 'Choose the English B2 term matching this Arabic meaning:',
       promptHighlight: entry.meaningAr,
-      promptAr: entry.explanationAr,
+      promptAr: `(${posAr}) ${entry.explanationAr}`,
       options,
       correctIndex,
       acceptedAnswers: [entry.word, ...entry.synonyms],
       explanationEn: `${entry.word}: ${entry.definitionEn}`,
-      explanationAr: `${entry.meaningAr} = ${entry.word}`,
+      explanationAr: `${entry.meaningAr} (${posAr}) = ${entry.word}`,
     };
   });
 
@@ -503,6 +528,7 @@ function buildContextQuestions(unit: BacUnit): QuizQuestion[] {
   const allWords = unit.vocab.map((v) => v.word);
   const questions: QuizQuestion[] = [];
   for (const entry of shuffle(unit.vocab)) {
+    const posAr = getArabicPosLabel(entry.pos);
     const escaped = entry.word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
     const regex = new RegExp(`\\b${escaped}\\b`, 'i');
     if (regex.test(entry.exampleEn)) {
@@ -513,14 +539,15 @@ function buildContextQuestions(unit: BacUnit): QuizQuestion[] {
         id: `ctx-${entry.id}-${Math.random().toString(36).slice(2, 6)}`,
         category: 'context',
         categoryLabel: 'Gap Fill',
+        targetPos: entry.pos,
         promptEn: 'Complete the sentence with the most fitting B2 word:',
         promptHighlight: blanked,
-        promptAr: entry.exampleAr,
+        promptAr: `(${posAr}) ${entry.exampleAr}`,
         options,
         correctIndex,
         acceptedAnswers: [entry.word, ...entry.synonyms],
         explanationEn: `Complete sentence: "${entry.exampleEn}"`,
-        explanationAr: `${entry.word} (${entry.meaningAr}) — ${entry.exampleAr}`,
+        explanationAr: `${entry.word} (${posAr} — ${entry.meaningAr}) — ${entry.exampleAr}`,
       });
     }
   }

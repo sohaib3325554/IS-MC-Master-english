@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { CheckCircle2, Search, Shuffle, XCircle } from 'lucide-react';
 import { BacUnit, ExplanationMode } from '../../types';
 import { buildSimilarWordFormDistractors } from '../../utils/quizGenerator';
+import { getArabicPosLabel, matchesBilingualSearch } from '../../utils/arabicPos';
 
 interface WordFormsModuleProps {
   unit: BacUnit;
@@ -19,15 +20,15 @@ export function WordFormsModule({ unit, explanationMode }: WordFormsModuleProps)
   const [pickedOption, setPickedOption] = useState<number | null>(null);
 
   const filtered = useMemo(() => {
-    const q = search.trim().toLowerCase();
+    const q = search.trim();
     if (!q) return unit.wordForms;
     return unit.wordForms.filter(
       (wf) =>
-        wf.concept.toLowerCase().includes(q) ||
-        wf.verb.toLowerCase().includes(q) ||
-        wf.noun.toLowerCase().includes(q) ||
-        wf.adjective.toLowerCase().includes(q) ||
-        wf.meaningAr.includes(q)
+        matchesBilingualSearch(wf.concept, q) ||
+        matchesBilingualSearch(wf.verb, q) ||
+        matchesBilingualSearch(wf.noun, q) ||
+        matchesBilingualSearch(wf.adjective, q) ||
+        matchesBilingualSearch(wf.meaningAr, q)
     );
   }, [unit.wordForms, search]);
 
@@ -197,7 +198,10 @@ export function WordFormsModule({ unit, explanationMode }: WordFormsModuleProps)
             </p>
             {showAr && (
               <p className="font-arabic text-base text-[var(--unit-accent-text)]" dir="rtl">
-                {activeMcq.meaningAr}
+                {activeMcq.meaningAr}{' '}
+                <span className="text-xs text-slate-500 dark:text-slate-400">
+                  (المَطْلُوبُ: {getArabicPosLabel(activeMcq.pos)})
+                </span>
               </p>
             )}
           </div>
@@ -295,7 +299,12 @@ export function WordFormsModule({ unit, explanationMode }: WordFormsModuleProps)
                   onClick={() => setPicked(pos)}
                   className={`min-h-[44px] rounded-xl border px-3 py-3 text-sm font-semibold capitalize transition-colors cursor-pointer ${style}`}
                 >
-                  {pos}
+                  <span>{pos}</span>
+                  {showAr && (
+                    <span className="block font-arabic text-xs opacity-80 mt-0.5" dir="rtl">
+                      {getArabicPosLabel(pos)}
+                    </span>
+                  )}
                 </button>
               );
             })}
@@ -308,14 +317,16 @@ export function WordFormsModule({ unit, explanationMode }: WordFormsModuleProps)
                   <>
                     <CheckCircle2 className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
                     <span className="text-emerald-800 dark:text-emerald-300">
-                      Exact match — "{activeItem.word}" is a {activeItem.pos}.
+                      Exact match — "{activeItem.word}" is a {activeItem.pos}
+                      {showAr ? ` (${getArabicPosLabel(activeItem.pos)})` : ''}.
                     </span>
                   </>
                 ) : (
                   <>
                     <XCircle className="h-4 w-4 text-rose-600 dark:text-rose-400" />
                     <span className="text-rose-800 dark:text-rose-300">
-                      It is a {activeItem.pos} (family: {activeItem.concept}).
+                      It is a {activeItem.pos}
+                      {showAr ? ` (${getArabicPosLabel(activeItem.pos)})` : ''} (family: {activeItem.concept}).
                     </span>
                   </>
                 )}
@@ -352,11 +363,23 @@ export function WordFormsModule({ unit, explanationMode }: WordFormsModuleProps)
             <table className="w-full text-left text-sm">
               <thead className="border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/60 text-xs font-semibold text-slate-600 dark:text-slate-400">
                 <tr>
-                  <th className="px-4 py-3">Verb</th>
-                  <th className="px-4 py-3">Noun</th>
-                  <th className="px-4 py-3">Adjective</th>
-                  <th className="px-4 py-3">Adverb</th>
-                  {showAr && <th className="px-4 py-3 text-right">Arabic</th>}
+                  <th className="px-4 py-3">
+                    Verb
+                    {showAr && <span className="ml-1.5 font-arabic font-medium text-[var(--unit-accent-text)]">({getArabicPosLabel('verb')})</span>}
+                  </th>
+                  <th className="px-4 py-3">
+                    Noun
+                    {showAr && <span className="ml-1.5 font-arabic font-medium text-[var(--unit-accent-text)]">({getArabicPosLabel('noun')})</span>}
+                  </th>
+                  <th className="px-4 py-3">
+                    Adjective
+                    {showAr && <span className="ml-1.5 font-arabic font-medium text-[var(--unit-accent-text)]">({getArabicPosLabel('adjective')})</span>}
+                  </th>
+                  <th className="px-4 py-3">
+                    Adverb
+                    {showAr && <span className="ml-1.5 font-arabic font-medium text-[var(--unit-accent-text)]">({getArabicPosLabel('adverb')})</span>}
+                  </th>
+                  {showAr && <th className="px-4 py-3 text-right font-arabic" dir="rtl">المَعْنَى</th>}
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
