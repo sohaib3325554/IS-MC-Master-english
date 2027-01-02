@@ -34,7 +34,7 @@ export function normalizeArabicText(raw: string): string {
     .replace(/ئ/g, 'ي')
     .replace(/ة/g, 'ه')
     .replace(/ى/g, 'ي')
-    .replace(/[.,!?;:"'()«»—–،؛؟]/g, ' ')
+    .replace(/[.,!?;:"'()«»—–،؛؟/]/g, ' ')
     .replace(/\s+/g, ' ')
     .trim();
 }

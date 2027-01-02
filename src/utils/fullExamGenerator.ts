@@ -1,7 +1,7 @@
 import { UNIT_PREFIX_OPPOSITES } from '../data/affixesData';
 import { BacUnit, ExplanationMode, QuizQuestion, UnitId } from '../types';
 import { buildGrammarLesson } from './grammarTasksGenerator';
-import { generateRandomizedQuiz } from './quizGenerator';
+import { buildWordFormQuestionPairs, generateRandomizedQuiz } from './quizGenerator';
 import { getArabicPosLabel } from './arabicPos';
 
 export type ExamSectionId =
@@ -301,13 +301,10 @@ export function getUnitExamBlueprint(
     verbs:
       unit.verbs.length +
       unit.verbs.filter((v) => !v.regular || v.base.length > 4).slice(0, 20).length,
-    wordforms: unit.wordForms.reduce((sum, wf) => {
-      let c = 0;
-      if (wf.noun.split('/')[0].trim() && wf.noun.split('/')[0].trim() !== '—') c++;
-      if (wf.verb.split('/')[0].trim() && wf.verb.split('/')[0].trim() !== '—') c++;
-      if (wf.adjective.split('/')[0].trim() && wf.adjective.split('/')[0].trim() !== '—') c++;
-      return sum + c;
-    }, 0),
+    wordforms: unit.wordForms.reduce(
+      (sum, wf) => sum + buildWordFormQuestionPairs(wf, false).length,
+      0
+    ),
     synant: unit.synAnts.reduce(
       (sum, s) => sum + (s.synonyms.length > 0 ? 1 : 0) + (s.opposites.length > 0 ? 1 : 0),
       0

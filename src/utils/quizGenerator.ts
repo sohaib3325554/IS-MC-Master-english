@@ -1,4 +1,4 @@
-import { BacUnit, QuizCategory, QuizQuestion } from '../types';
+import { BacUnit, QuizCategory, QuizQuestion, WordFormEntry } from '../types';
 import { getArabicPosLabel } from './arabicPos';
 
 function shuffle<T>(items: T[]): T[] {
@@ -274,6 +274,10 @@ export function buildSimilarWordFormDistractors(
     : '';
   const root = extractWordRoot(correct) || extractWordRoot(family.concept);
 
+  const forbiddenLower = new Set(
+    forbiddenForms.map((s) => s.trim().toLowerCase()).filter(Boolean)
+  );
+
   // 1. Real sibling forms from the SAME word family (different part of speech)
   const sameFamilySiblings = shuffle(
     Array.from(
@@ -290,6 +294,7 @@ export function buildSimilarWordFormDistractors(
               s &&
               s !== '—' &&
               !targetAlternates.has(s.toLowerCase()) &&
+              !forbiddenLower.has(s.toLowerCase()) &&
               s.toLowerCase() !== correct.toLowerCase()
           )
       )
@@ -376,46 +381,111 @@ export function buildSimilarWordFormDistractors(
   return shuffle(chosen).slice(0, 3);
 }
 
+export type WordFormTargetPos = 'noun' | 'verb' | 'adjective';
+export type WordFormSourcePos = WordFormTargetPos | 'adverb';
+
+export interface WordFormQuestionPair {
+  sourcePos: WordFormSourcePos;
+  sourceWord: string;
+  targetPos: WordFormTargetPos;
+  targetValue: string;
+  targetAlternates: string[];
+}
+
+function splitWordForms(raw?: string): string[] {
+  if (!raw) return [];
+  return raw
+    .split('/')
+    .map((s) => s.trim())
+    .filter((s) => s && s !== '—');
+}
+
+export function buildWordFormQuestionPairs(
+  wf: WordFormEntry,
+  randomizeSource = true
+): WordFormQuestionPair[] {
+  const byPos: Record<WordFormSourcePos, string[]> = {
+    noun: splitWordForms(wf.noun),
+    verb: splitWordForms(wf.verb),
+    adjective: splitWordForms(wf.adjective),
+    adverb: splitWordForms(wf.adverb),
+  };
+
+  const pairs: WordFormQuestionPair[] = [];
+  const targetOrder: WordFormTargetPos[] = ['noun', 'verb', 'adjective'];
+
+  for (const targetPos of targetOrder) {
+    const targetForms = byPos[targetPos];
+    if (targetForms.length === 0) continue;
+    const targetValue = targetForms[0];
+    const blockedLower = new Set(targetForms.map((s) => s.toLowerCase()));
+
+    // Always pick a prompt word from a DIFFERENT part of speech whose spelling differs from the answer
+    const candidates: { pos: WordFormSourcePos; word: string }[] = [];
+    for (const candidatePos of ['verb', 'noun', 'adjective', 'adverb'] as WordFormSourcePos[]) {
+      if (candidatePos === targetPos) continue;
+      for (const word of byPos[candidatePos]) {
+        if (!blockedLower.has(word.toLowerCase())) {
+          candidates.push({ pos: candidatePos, word });
+        }
+      }
+    }
+
+    const coreCandidates = candidates.filter((c) => c.pos !== 'adverb');
+    const pool = coreCandidates.length > 0 ? coreCandidates : candidates;
+    if (pool.length === 0) continue;
+
+    const picked = randomizeSource
+      ? pool[Math.floor(Math.random() * pool.length)]
+      : pool[0];
+
+    pairs.push({
+      sourcePos: picked.pos,
+      sourceWord: picked.word,
+      targetPos,
+      targetValue,
+      targetAlternates: targetForms,
+    });
+  }
+
+  return pairs;
+}
+
 function buildWordFormQuestions(unit: BacUnit): QuizQuestion[] {
   const questions: QuizQuestion[] = [];
 
   for (const wf of shuffle(unit.wordForms)) {
-    const cleanNoun = wf.noun.split('/')[0].trim();
-    const cleanVerb = wf.verb.split('/')[0].trim();
-    const cleanAdj = wf.adjective.split('/')[0].trim();
+    const pairs = buildWordFormQuestionPairs(wf, true);
 
-    const slots: { label: 'noun' | 'verb' | 'adjective'; value: string }[] = [];
-    if (cleanNoun && cleanNoun !== '—') slots.push({ label: 'noun', value: cleanNoun });
-    if (cleanVerb && cleanVerb !== '—') slots.push({ label: 'verb', value: cleanVerb });
-    if (cleanAdj && cleanAdj !== '—') slots.push({ label: 'adjective', value: cleanAdj });
-
-    for (const slot of slots) {
-      const distractors = buildSimilarWordFormDistractors(slot.value, slot.label, wf);
+    for (const pair of pairs) {
+      const distractors = buildSimilarWordFormDistractors(
+        pair.targetValue,
+        pair.targetPos,
+        wf,
+        [pair.sourceWord]
+      );
       if (distractors.length < 3) continue;
-      const { options, correctIndex } = makeOptions(slot.value, distractors);
-      const fullSlotRaw =
-        slot.label === 'noun' ? wf.noun : slot.label === 'verb' ? wf.verb : wf.adjective;
-      const slotAlternates = fullSlotRaw
-        .split('/')
-        .map((s) => s.trim())
-        .filter((s) => s && s !== '—');
+      const { options, correctIndex } = makeOptions(pair.targetValue, distractors);
+      const targetPosAr = getArabicPosLabel(pair.targetPos);
+      const sourcePosAr = getArabicPosLabel(pair.sourcePos);
+
       questions.push({
-        id: `wf-${wf.id}-${slot.label}-${Math.random().toString(36).slice(2, 6)}`,
+        id: `wf-${wf.id}-${pair.targetPos}-${Math.random().toString(36).slice(2, 6)}`,
         category: 'wordforms',
         categoryLabel: 'Word Formation',
-        targetPos: slot.label,
-        promptEn: `Choose the correct ${slot.label.toUpperCase()} form for "${wf.concept}":`,
-        promptHighlight: `${wf.concept} → (${slot.label})`,
-        promptAr: `اِخْتَرِ الصِّيغَةَ الصَّحِيحَةَ (${getArabicPosLabel(slot.label)}) لِـ: ${wf.meaningAr}`,
+        targetPos: pair.targetPos,
+        promptEn: `Choose the correct ${pair.targetPos.toUpperCase()} form derived from the ${pair.sourcePos} "${pair.sourceWord}":`,
+        promptHighlight: `${pair.sourceWord} (${pair.sourcePos}) → (${pair.targetPos})`,
+        promptAr: `اِخْتَرِ الصِّيغَةَ الصَّحِيحَةَ (${targetPosAr}) المُشْتَقَّةَ مِنْ ${sourcePosAr} "${pair.sourceWord}" (${wf.meaningAr})`,
         options,
         correctIndex,
-        acceptedAnswers: slotAlternates,
-        explanationEn: `Correct word family: Verb "${wf.verb}" · Noun "${wf.noun}" · Adjective "${wf.adjective}"${
+        acceptedAnswers: pair.targetAlternates,
+        explanationEn: `"${pair.sourceWord}" (${pair.sourcePos}) → "${pair.targetValue}" (${pair.targetPos}). Full word family: Verb "${wf.verb}" · Noun "${wf.noun}" · Adjective "${wf.adjective}"${
           wf.adverb ? ` · Adverb "${wf.adverb}"` : ''
-        }. Watch the suffix carefully — the other options are look-alike distractors.`,
-        explanationAr: `عَائِلَةُ الكَلِمَةِ الصَّحِيحَةُ (${wf.meaningAr}): فِعْلٌ (${wf.verb})، اِسْمٌ (${wf.noun})، صِفَةٌ (${wf.adjective})${
+        }.`,
+        explanationAr: `"${pair.sourceWord}" (${sourcePosAr}) ← "${pair.targetValue}" (${targetPosAr}). عَائِلَةُ الكَلِمَةِ (${wf.meaningAr}): فِعْلٌ (${wf.verb})، اِسْمٌ (${wf.noun})، صِفَةٌ (${wf.adjective})${
           wf.adverb ? `، ظَرْفٌ (${wf.adverb})` : ''
-        }. اِنْتَبِهْ لِلّاحِقَةِ الصَّحِيحَةِ لِأَنَّ الخِيَارَاتِ الأُخْرَى مُتَشَابِهَةٌ شَكْلًا.`,
+        }.`,
       });
     }
   }

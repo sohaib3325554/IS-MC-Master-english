@@ -118,6 +118,12 @@ export function buildWrittenHint(expected: string): string {
     .join('   ');
 }
 
+const ARABIC_PARTIAL_MODIFIERS = new Set([
+  'غير', 'عدم', 'بلا', 'دون', 'ضد', 'سوء', 'شبه', 'قابل',
+  'ذو', 'ذات', 'تحت', 'فوق', 'بين', 'حول', 'عبر', 'عند',
+  'بعد', 'قبل', 'ليست', 'ليس',
+]);
+
 export function checkWrittenAnswer(
   userInput: string,
   expected: string,
@@ -140,9 +146,13 @@ export function checkWrittenAnswer(
     Array.from(primarySet).map((c) => canonicalArabicGloss(c)).filter(Boolean)
   );
 
-  // Track exact first primary display part vs alternate glosses listed in "expected"
+  // Track exact first primary display part vs full combined gloss vs alternate glosses
   const firstPrimaryNorm = normalizeText(expected.split('/')[0].trim());
   const firstPrimaryCanon = canonicalArabicGloss(firstPrimaryNorm);
+  const fullExpectedNorm = normalizeText(expected);
+  const fullExpectedCanon = canonicalArabicGloss(fullExpectedNorm);
+  const fullExpectedNoParensNorm = normalizeText(expected.replace(/\([^)]*\)/g, ' '));
+  const fullExpectedNoParensCanon = canonicalArabicGloss(fullExpectedNoParensNorm);
 
   const synonymCandidates = acceptedAlternatives
     .flatMap((alt) => splitCandidateList(alt))
@@ -158,35 +168,96 @@ export function checkWrittenAnswer(
   let matchedSynonym = false;
   const isLongAnswer = primaryCandidates.some((c) => normalizeText(c).split(' ').length >= 4);
 
-  for (const cand of allCandidates) {
-    const targetNorm = normalizeText(cand);
-    if (!targetNorm) continue;
-    const targetCanon = canonicalArabicGloss(targetNorm);
-    const isPrimary = primarySet.has(targetNorm) || primaryCanonSet.has(targetCanon);
-    const isExactMain = targetNorm === firstPrimaryNorm || targetCanon === firstPrimaryCanon;
+  // Check exact match against the full combined expected gloss (e.g. "مزيف / مقلد")
+  if (
+    userNorm === fullExpectedNorm ||
+    (isArabicText(fullExpectedNorm) && userCanon === fullExpectedCanon) ||
+    (fullExpectedNoParensNorm &&
+      (userNorm === fullExpectedNoParensNorm ||
+        (isArabicText(fullExpectedNoParensNorm) && userCanon === fullExpectedNoParensCanon)))
+  ) {
+    exactHit = true;
+    matchedSynonym = false;
+    bestAccuracy = 100;
+  }
 
-    if (userNorm === targetNorm || (isArabicText(targetNorm) && userCanon === targetCanon)) {
+  // Check if user entered multiple slash/comma-separated parts that all match primary glosses
+  if (!exactHit && /[\/،؛|]/.test(userInput)) {
+    const userParts = splitCandidateList(userInput)
+      .map((p) => normalizeText(p))
+      .filter(Boolean);
+    if (
+      userParts.length >= 2 &&
+      userParts.every((p) => {
+        const pCanon = canonicalArabicGloss(p);
+        return primarySet.has(p) || (isArabicText(p) && primaryCanonSet.has(pCanon));
+      })
+    ) {
       exactHit = true;
-      matchedSynonym = !isExactMain && (!isPrimary || primaryCandidates.length > 1);
+      matchedSynonym = false;
       bestAccuracy = 100;
-      break;
     }
+  }
 
-    // Handle multi-word Arabic or English definitions flexibly via keyword overlap
-    if (isPrimary && isLongAnswer && targetNorm.split(' ').length >= 4) {
-      const overlap = keywordOverlapPct(userNorm, targetNorm);
-      if (overlap > bestAccuracy) bestAccuracy = overlap;
-      continue;
-    }
-
-    // Handle Arabic phrase where user writes a matching key word from a multi-word gloss
-    if (isArabicText(targetNorm) && targetCanon.split(' ').length <= 3) {
-      const targetWords = targetCanon.split(' ');
-      if (targetWords.includes(userCanon) && userCanon.length >= 3) {
-        bestAccuracy = Math.max(bestAccuracy, 100);
+  // Check full combined alternative strings before individual split parts
+  if (!exactHit) {
+    for (const alt of acceptedAlternatives) {
+      const altNorm = normalizeText(alt);
+      if (!altNorm) continue;
+      const altCanon = canonicalArabicGloss(altNorm);
+      if (userNorm === altNorm || (isArabicText(altNorm) && userCanon === altCanon)) {
+        const isMain =
+          altNorm === fullExpectedNorm ||
+          altNorm === firstPrimaryNorm ||
+          (isArabicText(altNorm) &&
+            (altCanon === fullExpectedCanon || altCanon === firstPrimaryCanon));
         exactHit = true;
-        matchedSynonym = !isPrimary || targetWords.length > 1;
+        matchedSynonym = !isMain;
+        bestAccuracy = 100;
         break;
+      }
+    }
+  }
+
+  if (!exactHit) {
+    for (const cand of allCandidates) {
+      const targetNorm = normalizeText(cand);
+      if (!targetNorm) continue;
+      const targetCanon = canonicalArabicGloss(targetNorm);
+      const isPrimary = primarySet.has(targetNorm) || primaryCanonSet.has(targetCanon);
+      const isExactMain = targetNorm === firstPrimaryNorm || targetCanon === firstPrimaryCanon;
+
+      if (userNorm === targetNorm || (isArabicText(targetNorm) && userCanon === targetCanon)) {
+        exactHit = true;
+        matchedSynonym = !isExactMain && (!isPrimary || primaryCandidates.length > 1);
+        bestAccuracy = 100;
+        break;
+      }
+
+      // Handle multi-word Arabic or English definitions flexibly via keyword overlap
+      if (isPrimary && isLongAnswer && targetNorm.split(' ').length >= 4) {
+        const overlap = keywordOverlapPct(userNorm, targetNorm);
+        if (overlap > bestAccuracy) bestAccuracy = overlap;
+        continue;
+      }
+
+      // Handle Arabic phrase where user writes a matching key word from a multi-word gloss
+      // Guard against bare negation/modifier words (e.g. "غير" alone for "غير شرعي")
+      if (
+        isArabicText(targetNorm) &&
+        targetCanon.split(' ').length <= 3 &&
+        userCanon.split(' ').length === 1 &&
+        userCanon.length >= 3 &&
+        !STOP_WORDS.has(userCanon) &&
+        !ARABIC_PARTIAL_MODIFIERS.has(userCanon)
+      ) {
+        const targetWords = targetCanon.split(' ');
+        if (targetWords.includes(userCanon)) {
+          bestAccuracy = Math.max(bestAccuracy, 100);
+          exactHit = true;
+          matchedSynonym = !isPrimary || targetWords.length > 1;
+          break;
+        }
       }
     }
   }
@@ -195,6 +266,7 @@ export function checkWrittenAnswer(
     return {
       isCorrect: true,
       status: 'correct',
+      accuracy: exactHit ? 100 : bestAccuracy,
       feedbackEn: matchedSynonym ? 'Right! (Accepted synonym)' : 'Right!',
       feedbackAr: matchedSynonym ? 'صَحِيحٌ! (مُرَادِفٌ مَقْبُولٌ)' : 'صَحِيحٌ!',
     };

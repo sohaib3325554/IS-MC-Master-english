@@ -1,7 +1,11 @@
 import { useMemo, useState } from 'react';
 import { CheckCircle2, Search, Shuffle, XCircle } from 'lucide-react';
 import { BacUnit, ExplanationMode } from '../../types';
-import { buildSimilarWordFormDistractors } from '../../utils/quizGenerator';
+import {
+  buildSimilarWordFormDistractors,
+  buildWordFormQuestionPairs,
+  WordFormSourcePos,
+} from '../../utils/quizGenerator';
 import { getArabicPosLabel, matchesBilingualSearch } from '../../utils/arabicPos';
 
 interface WordFormsModuleProps {
@@ -51,7 +55,8 @@ export function WordFormsModule({ unit, explanationMode }: WordFormsModuleProps)
   const mcqPool = useMemo(() => {
     const qs: {
       id: string;
-      concept: string;
+      sourceWord: string;
+      sourcePos: WordFormSourcePos;
       meaningAr: string;
       pos: 'verb' | 'noun' | 'adjective';
       correct: string;
@@ -61,25 +66,25 @@ export function WordFormsModule({ unit, explanationMode }: WordFormsModuleProps)
     }[] = [];
 
     for (const wf of unit.wordForms) {
-      const slots: { pos: 'verb' | 'noun' | 'adjective'; value: string }[] = [];
-      const v = wf.verb.split('/')[0].trim();
-      const n = wf.noun.split('/')[0].trim();
-      const a = wf.adjective.split('/')[0].trim();
-      if (v && v !== '—') slots.push({ pos: 'verb', value: v });
-      if (n && n !== '—') slots.push({ pos: 'noun', value: n });
-      if (a && a !== '—') slots.push({ pos: 'adjective', value: a });
+      const pairs = buildWordFormQuestionPairs(wf, true);
 
-      for (const s of slots) {
-        const distractors = buildSimilarWordFormDistractors(s.value, s.pos, wf);
-        const options = [s.value, ...distractors].sort(() => Math.random() - 0.5);
+      for (const pair of pairs) {
+        const distractors = buildSimilarWordFormDistractors(
+          pair.targetValue,
+          pair.targetPos,
+          wf,
+          [pair.sourceWord]
+        );
+        const options = [pair.targetValue, ...distractors].sort(() => Math.random() - 0.5);
         qs.push({
-          id: `${wf.id}-${s.pos}`,
-          concept: wf.concept,
+          id: `${wf.id}-${pair.targetPos}`,
+          sourceWord: pair.sourceWord,
+          sourcePos: pair.sourcePos,
           meaningAr: wf.meaningAr,
-          pos: s.pos,
-          correct: s.value,
+          pos: pair.targetPos,
+          correct: pair.targetValue,
           options,
-          correctIndex: options.indexOf(s.value),
+          correctIndex: options.indexOf(pair.targetValue),
           familySummary: `Verb: ${wf.verb} · Noun: ${wf.noun} · Adjective: ${wf.adjective}${
             wf.adverb ? ` · Adverb: ${wf.adverb}` : ''
           }`,
@@ -191,16 +196,20 @@ export function WordFormsModule({ unit, explanationMode }: WordFormsModuleProps)
 
           <div className="text-center space-y-2">
             <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-400">
-              Choose the correct <strong className="uppercase text-slate-900 dark:text-slate-100">{activeMcq.pos}</strong> form for:
+              Choose the correct <strong className="uppercase text-slate-900 dark:text-slate-100">{activeMcq.pos}</strong> form derived from the{' '}
+              <strong className="lowercase text-slate-900 dark:text-slate-100">{activeMcq.sourcePos}</strong>:
             </p>
             <p className="font-display text-3xl sm:text-4xl font-semibold text-slate-900 dark:text-slate-50 break-words">
-              {activeMcq.concept}
+              {activeMcq.sourceWord}{' '}
+              <span className="text-base sm:text-lg font-medium text-slate-400 dark:text-slate-500">
+                ({activeMcq.sourcePos})
+              </span>
             </p>
             {showAr && (
               <p className="font-arabic text-base text-[var(--unit-accent-text)]" dir="rtl">
                 {activeMcq.meaningAr}{' '}
                 <span className="text-xs text-slate-500 dark:text-slate-400">
-                  (المَطْلُوبُ: {getArabicPosLabel(activeMcq.pos)})
+                  (مِنْ {getArabicPosLabel(activeMcq.sourcePos)} ← المَطْلُوبُ: {getArabicPosLabel(activeMcq.pos)})
                 </span>
               </p>
             )}
