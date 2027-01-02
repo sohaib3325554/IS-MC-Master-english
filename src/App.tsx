@@ -38,6 +38,8 @@ import { SynonymsOppositesModule } from './components/modules/SynonymsOppositesM
 import { TranslationModule } from './components/modules/TranslationModule';
 import { SummaryModule } from './components/modules/SummaryModule';
 import { ReadAloudTest } from './components/ReadAloudTest';
+import { HoldToTranslate } from './components/HoldToTranslate';
+import { TranslatorModal } from './components/TranslatorModal';
 import { buildUnitReadAloudData } from './utils/unitReadAloudBuilder';
 
 export default function App() {
@@ -51,8 +53,28 @@ export default function App() {
   );
   const [progress, setProgress] = useState<ProgressState>(() => loadProgress());
   const [progressOpen, setProgressOpen] = useState(false);
+  const [translatorOpen, setTranslatorOpen] = useState(false);
+  const [translatorQuery, setTranslatorQuery] = useState('');
+  const [translationLocked, setTranslationLocked] = useState(false);
   const [quizSessionSeed, setQuizSessionSeed] = useState(1);
 
+  const openTranslator = (initialWord?: string) => {
+    if (translationLocked) return;
+    setTranslatorQuery(initialWord ?? '');
+    setTranslatorOpen(true);
+  };
+
+  useEffect(() => {
+    if (translationLocked && translatorOpen) {
+      setTranslatorOpen(false);
+    }
+  }, [translationLocked, translatorOpen]);
+
+  useEffect(() => {
+    if (activeSection !== 'units' || (activeTab !== 'quiz' && activeTab !== 'exam')) {
+      setTranslationLocked(false);
+    }
+  }, [activeSection, activeTab]);
   useEffect(() => {
     const root = document.documentElement;
     if (theme === 'dark') {
@@ -153,6 +175,8 @@ export default function App() {
           setActiveSection('sounds');
           window.scrollTo({ top: 0, behavior: 'smooth' });
         }}
+        onOpenTranslator={() => openTranslator()}
+        translatorDisabled={translationLocked}
         onOpenProgress={() => setProgressOpen(true)}
       />
 
@@ -183,6 +207,10 @@ export default function App() {
                 setQuizSessionSeed((s) => s + 1);
                 document.getElementById('study-stage')?.scrollIntoView({ behavior: 'smooth' });
               }}
+               onStartExam={() => {
+                setActiveTab('exam');
+                document.getElementById('study-stage')?.scrollIntoView({ behavior: 'smooth' });
+              }}
               onOpenSummary={() => {
                 setActiveTab('summary');
                 document.getElementById('study-stage')?.scrollIntoView({ behavior: 'smooth' });
@@ -203,6 +231,7 @@ export default function App() {
                   explanationMode={explanationMode}
                   onRecordAttempt={handleRecordAttempt}
                   sessionSeed={quizSessionSeed}
+                  onTranslationLockChange={setTranslationLocked}
                 />
               )}
               {activeTab === 'definitions' && (
@@ -284,6 +313,7 @@ export default function App() {
                   unit={activeUnit}
                   explanationMode={explanationMode}
                   onBackToUnit={() => setActiveTab('quiz')}
+                  onTranslationLockChange={setTranslationLocked}
                 />
               )}
             </section>
@@ -317,6 +347,18 @@ export default function App() {
             >
               Sound Lab
             </button>
+             <button
+              type="button"
+              disabled={translationLocked}
+              onClick={() => openTranslator()}
+              className={
+                translationLocked
+                  ? 'opacity-40 cursor-not-allowed'
+                  : 'hover:text-slate-900 dark:hover:text-white cursor-pointer'
+              }
+            >
+              Translator
+            </button>
             <button
               type="button"
               onClick={() => setProgressOpen(true)}
@@ -343,6 +385,13 @@ export default function App() {
         }}
       />
       <Analytics />
+       <HoldToTranslate onOpenTranslator={openTranslator} disabled={translationLocked} />
+
+      <TranslatorModal
+        isOpen={translatorOpen}
+        initialQuery={translatorQuery}
+        onClose={() => setTranslatorOpen(false)}
+      />
     </div>
   );
 }
