@@ -10,6 +10,8 @@ interface HeaderProps {
   onSelectUnits: () => void;
   onSelectEthics: () => void;
   onOpenSoundLab: () => void;
+  onOpenTranslator: () => void;
+  translatorDisabled?: boolean;
   onOpenProgress: () => void;
 }
 
@@ -22,6 +24,8 @@ export function Header({
   onSelectUnits,
   onSelectEthics,
   onOpenSoundLab,
+  onOpenTranslator,
+  translatorDisabled = false,
   onOpenProgress,
 }: HeaderProps) {
   const [menuOpen, setMenuOpen] = useState(false);
@@ -76,6 +80,23 @@ export function Header({
             }`}
           >
             Sound Lab
+          </button>
+          <button
+            type="button"
+            disabled={translatorDisabled}
+            onClick={onOpenTranslator}
+            title={
+              translatorDisabled
+                ? 'Translator is unavailable during EN ↔ AR translation questions'
+                : 'Open EN ↔ AR Translator'
+            }
+            className={`whitespace-nowrap shrink-0 underline-offset-8 transition-colors ${
+              translatorDisabled
+                ? 'opacity-40 cursor-not-allowed'
+                : 'cursor-pointer hover:text-red-600 dark:hover:text-red-400 hover:underline'
+            }`}
+          >
+            Translator
           </button>
           <button
             type="button"
@@ -167,6 +188,20 @@ export function Header({
             }`}
           >
             Sound Lab (Rules &amp; Phonetics)
+          </button>
+          <button
+            type="button"
+            disabled={translatorDisabled}
+            onClick={() => runAndClose(onOpenTranslator)}
+            className={`flex w-full items-center rounded-lg px-3 py-3 text-left text-sm font-semibold ${
+              translatorDisabled
+                ? 'text-slate-400 dark:text-slate-500 opacity-60 cursor-not-allowed'
+                : 'text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-900 cursor-pointer'
+            }`}
+          >
+            {translatorDisabled
+              ? 'Translator (Off on EN↔AR questions)'
+              : 'Translator (Hold any word 2s)'}
           </button>
           <button
             type="button"

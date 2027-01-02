@@ -351,32 +351,35 @@ export const SOUND_TOPICS: SoundTopic[] = [
         words: ['whistleblower', 'listen', 'castle', 'should', 'calm', 'receipt', 'island'],
       },
     ],
-    questions: SILENT_ITEMS.map((item, i) => ({
-      id: `sl-${i}`,
-      prompt: 'Which letter is SILENT in this word?',
-      target: item.word,
-      options: Array.from(new Set([item.letter, 'e', 's', 'r', 't', 'k', 'b', 'l', 'h', 'p']))
-        .filter((l) => item.word.toLowerCase().includes(l))
-        .slice(0, 4)
-        .sort(),
-      correctIndex: 0, // recomputed dynamically below
-      explanationEn: `${item.word}: silent "${item.letter}". ${item.note}`,
-      explanationAr: `في كلمة "${item.word}" الحرف الصامت هو "${item.letter}".`,
-    })).map((q, idx) => {
-      const targetLetter = SILENT_ITEMS[idx].letter;
-      const baseOpts = q.options.includes(targetLetter)
-        ? q.options
-        : [targetLetter, ...q.options.slice(0, 3)];
-      const unique = Array.from(new Set(baseOpts));
-      while (unique.length < 4) {
-        const filler = ['k', 'b', 'h', 't', 'l', 'w', 'g', 'n'].find((c) => !unique.includes(c))!;
-        unique.push(filler);
-      }
-      const sorted = unique.slice(0, 4).sort();
+    questions: SILENT_ITEMS.map((item, i) => {
+      const targetLetter = item.letter.toLowerCase();
+      const lowerWord = item.word.toLowerCase();
+      const endsWithSilentE =
+        lowerWord.endsWith('e') && targetLetter !== 'e';
+      const inWord = Array.from(
+        new Set(
+          lowerWord
+            .split('')
+            .filter(
+              (ch) =>
+                /[a-z]/.test(ch) &&
+                ch !== targetLetter &&
+                !(endsWithSilentE && ch === 'e') &&
+                !(lowerWord === 'knowledge' && ch === 'd') &&
+                !(lowerWord === 'whistleblower' && ch === 'h')
+            )
+        )
+      );
+      const distractors = inWord.slice(0, 3);
+      const sorted = Array.from(new Set([targetLetter, ...distractors])).sort();
       return {
-        ...q,
+        id: `sl-${i}`,
+        prompt: 'Which letter is SILENT in this word?',
+        target: item.word,
         options: sorted,
         correctIndex: sorted.indexOf(targetLetter),
+        explanationEn: `${item.word}: silent "${item.letter}". ${item.note}`,
+        explanationAr: `في كلمة "${item.word}" الحرف الصامت هو "${item.letter}".`,
       };
     }),
   },

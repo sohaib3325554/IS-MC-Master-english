@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Analytics } from '@vercel/analytics/react';
 import { BAC_UNITS, getUnitById, getUnitLexicalStats } from './data';
 import { ExplanationMode, ModuleTab, ProgressState, QuizAttempt, UnitId } from './types';
 import {
@@ -75,6 +74,7 @@ export default function App() {
       setTranslationLocked(false);
     }
   }, [activeSection, activeTab]);
+
   useEffect(() => {
     const root = document.documentElement;
     if (theme === 'dark') {
@@ -207,7 +207,7 @@ export default function App() {
                 setQuizSessionSeed((s) => s + 1);
                 document.getElementById('study-stage')?.scrollIntoView({ behavior: 'smooth' });
               }}
-               onStartExam={() => {
+              onStartExam={() => {
                 setActiveTab('exam');
                 document.getElementById('study-stage')?.scrollIntoView({ behavior: 'smooth' });
               }}
@@ -347,7 +347,7 @@ export default function App() {
             >
               Sound Lab
             </button>
-             <button
+            <button
               type="button"
               disabled={translationLocked}
               onClick={() => openTranslator()}
@@ -384,8 +384,8 @@ export default function App() {
           window.scrollTo({ top: 0, behavior: 'smooth' });
         }}
       />
-      <Analytics />
-       <HoldToTranslate onOpenTranslator={openTranslator} disabled={translationLocked} />
+
+      <HoldToTranslate onOpenTranslator={openTranslator} disabled={translationLocked} />
 
       <TranslatorModal
         isOpen={translatorOpen}

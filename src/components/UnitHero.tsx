@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { BookOpen, Shuffle } from 'lucide-react';
+import { BookOpen, ClipboardCheck, Shuffle } from 'lucide-react';
 import { BacUnit, ExplanationMode } from '../types';
 import { UnitLexicalStats } from '../data';
 
@@ -9,6 +9,7 @@ interface UnitHeroProps {
   explanationMode: ExplanationMode;
   onChangeExplanationMode: (mode: ExplanationMode) => void;
   onStartQuiz: () => void;
+  onStartExam: () => void;
   onOpenSummary: () => void;
   masteredCount: number;
 }
@@ -19,6 +20,7 @@ export function UnitHero({
   explanationMode,
   onChangeExplanationMode,
   onStartQuiz,
+  onStartExam,
   onOpenSummary,
   masteredCount,
 }: UnitHeroProps) {
@@ -134,8 +136,8 @@ export function UnitHero({
               </div>
             </dl>
 
-            {/* Primary CTA + Secondary Action */}
-            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 sm:gap-3 shrink-0">
+            {/* Primary CTA + Secondary Actions */}
+            <div className="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-2.5 sm:gap-3 shrink-0">
               <button
                 type="button"
                 onClick={onStartQuiz}
@@ -143,6 +145,14 @@ export function UnitHero({
               >
                 <Shuffle className="h-4 w-4" />
                 <span>Start Quiz</span>
+              </button>
+              <button
+                type="button"
+                onClick={onStartExam}
+                className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-lg border border-[var(--unit-accent-border)] bg-[var(--unit-accent-soft)] px-4 py-2.5 text-sm font-semibold text-[var(--unit-accent-text)] hover:brightness-95 dark:border-slate-600/80 dark:bg-slate-800/90 dark:text-slate-100 dark:hover:bg-slate-700/90 transition-all whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white backdrop-blur-sm"
+              >
+                <ClipboardCheck className="h-4 w-4 text-[var(--unit-accent-text)]" />
+                <span>Unit Test (200Q)</span>
               </button>
               <button
                 type="button"

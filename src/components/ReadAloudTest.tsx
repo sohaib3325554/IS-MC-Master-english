@@ -172,14 +172,47 @@ export function ReadAloudTest({
     resetForItem();
   };
 
+  const speakTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (speakTimerRef.current !== null) {
+        window.clearTimeout(speakTimerRef.current);
+        speakTimerRef.current = null;
+      }
+    };
+  }, []);
+
   const speakModel = (rate = 1) => {
     if (!supportsTts || !currentItem) return;
     try {
-      window.speechSynthesis.cancel();
-      const utterance = new SpeechSynthesisUtterance(currentItem.text);
-      utterance.lang = accent;
-      utterance.rate = rate;
-      window.speechSynthesis.speak(utterance);
+      const synth = window.speechSynthesis;
+      if (speakTimerRef.current !== null) {
+        window.clearTimeout(speakTimerRef.current);
+        speakTimerRef.current = null;
+      }
+      const speakNow = () => {
+        try {
+          if (synth.paused) synth.resume();
+          const utterance = new SpeechSynthesisUtterance(currentItem.text);
+          utterance.lang = accent;
+          utterance.rate = rate;
+          const voices = synth.getVoices();
+          const matched =
+            voices.find((v) => v.lang.toLowerCase() === accent.toLowerCase()) ??
+            voices.find((v) => v.lang.toLowerCase().startsWith('en'));
+          if (matched) utterance.voice = matched;
+          synth.speak(utterance);
+        } catch {
+          // ignore synthesis issues
+        }
+      };
+      if (synth.speaking || synth.pending) {
+        synth.cancel();
+        speakTimerRef.current = window.setTimeout(speakNow, 60);
+      } else {
+        speakNow();
+      }
     } catch {
       // ignore synthesis issues
     }

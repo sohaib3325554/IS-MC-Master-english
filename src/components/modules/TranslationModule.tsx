@@ -131,6 +131,7 @@ export function TranslationModule({ unit, explanationMode }: TranslationModulePr
 
                 {/* Source text */}
                 <p
+                  data-no-translate={!shown ? 'true' : undefined}
                   className={
                     showPromptEn
                       ? 'text-[15px] leading-relaxed text-slate-800 dark:text-slate-200'
@@ -209,6 +210,7 @@ export function TranslationModule({ unit, explanationMode }: TranslationModulePr
                 </div>
 
                 <p
+                  data-no-translate={!shown ? 'true' : undefined}
                   className={
                     showPromptEn
                       ? 'text-base font-medium text-slate-900 dark:text-slate-100'

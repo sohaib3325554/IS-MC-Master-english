@@ -27,6 +27,7 @@ interface QuizModuleProps {
   explanationMode: ExplanationMode;
   onRecordAttempt: (attempt: QuizAttempt) => void;
   sessionSeed: number;
+  onTranslationLockChange?: (locked: boolean) => void;
 }
 
 type QuestionFormat = 'mcq' | 'mixed' | 'written';
@@ -46,6 +47,7 @@ export function QuizModule({
   explanationMode,
   onRecordAttempt,
   sessionSeed,
+  onTranslationLockChange,
 }: QuizModuleProps) {
   const [category, setCategory] = useState<QuizCategory>('mixed');
   const [format, setFormat] = useState<QuestionFormat>('mixed');
@@ -119,6 +121,16 @@ export function QuizModule({
     ? currentQuestion.options[currentQuestion.correctIndex]
     : '';
   const isAnswered = selectedOption !== null || writtenResult !== null;
+  const isTranslationQuestion = Boolean(
+    !finished && currentQuestion && currentQuestion.category === 'translation'
+  );
+
+  useEffect(() => {
+    onTranslationLockChange?.(isTranslationQuestion);
+    return () => {
+      onTranslationLockChange?.(false);
+    };
+  }, [isTranslationQuestion, onTranslationLockChange]);
 
   const handleSelectOption = (optionIndex: number) => {
     if (isAnswered || !currentQuestion) return;
@@ -584,7 +596,10 @@ export function QuizModule({
         </div>
       ) : currentQuestion ? (
         /* Active Quiz Card */
-        <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 sm:p-8 space-y-5 sm:space-y-6">
+        <div
+          data-no-translate={isTranslationQuestion ? 'true' : undefined}
+          className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 sm:p-8 space-y-5 sm:space-y-6"
+        >
           {/* Progress header */}
           <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500 dark:text-slate-400">
             <div className="flex flex-wrap items-center gap-x-2 gap-y-1 font-medium">
@@ -603,6 +618,14 @@ export function QuizModule({
                   'Multiple Choice'
                 )}
               </span>
+              {isTranslationQuestion && (
+                <>
+                  <span aria-hidden="true">·</span>
+                  <span className="text-slate-400 dark:text-slate-500">
+                    Translator unavailable
+                  </span>
+                </>
+              )}
             </div>
             <div className="flex items-center gap-4 font-mono tabular-nums">
               <span>Score: {score}</span>

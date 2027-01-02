@@ -29,12 +29,18 @@ interface FullExamViewProps {
   unit: BacUnit;
   explanationMode: ExplanationMode;
   onBackToUnit: () => void;
+  onTranslationLockChange?: (locked: boolean) => void;
 }
 
 type ExamPhase = 'setup' | 'active' | 'finished';
 type ReviewFilter = 'wrong' | 'unanswered' | 'all';
 
-export function FullExamView({ unit, explanationMode, onBackToUnit }: FullExamViewProps) {
+export function FullExamView({
+  unit,
+  explanationMode,
+  onBackToUnit,
+  onTranslationLockChange,
+}: FullExamViewProps) {
   const [phase, setPhase] = useState<ExamPhase>('setup');
   const [selectedDuration, setSelectedDuration] = useState<number>(60 * 60); // default 1 hour
   const [questions, setQuestions] = useState<ExamQuestion[]>([]);
@@ -129,8 +135,18 @@ export function FullExamView({ unit, explanationMode, onBackToUnit }: FullExamVi
 
   const answeredCount = Object.keys(answers).length;
   const currentQuestion = questions[currentIndex];
+  const isTranslationQuestion = Boolean(
+    phase === 'active' && currentQuestion && currentQuestion.section === 'translation'
+  );
   const isLowTime = remainingSeconds <= 5 * 60 && remainingSeconds > 60;
   const isCriticalTime = remainingSeconds <= 60;
+
+  useEffect(() => {
+    onTranslationLockChange?.(isTranslationQuestion);
+    return () => {
+      onTranslationLockChange?.(false);
+    };
+  }, [isTranslationQuestion, onTranslationLockChange]);
   const blueprint = useMemo(() => getUnitExamBlueprint(unit), [unit]);
 
   const filteredReviewItems = useMemo(() => {
@@ -365,13 +381,24 @@ export function FullExamView({ unit, explanationMode, onBackToUnit }: FullExamVi
         )}
 
         {/* Active Question Card */}
-        <section className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 sm:p-8 space-y-6">
+        <section
+          data-no-translate={isTranslationQuestion ? 'true' : undefined}
+          className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 sm:p-8 space-y-6"
+        >
           <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
             <span className="font-semibold text-[var(--unit-accent-text)]">
               {currentQuestion.sectionLabel}
             </span>
             <span aria-hidden="true">·</span>
             <span>{currentQuestion.unitTitle}</span>
+            {isTranslationQuestion && (
+              <>
+                <span aria-hidden="true">·</span>
+                <span className="text-slate-400 dark:text-slate-500">
+                  Translator unavailable
+                </span>
+              </>
+            )}
           </div>
 
           <div className="space-y-3">

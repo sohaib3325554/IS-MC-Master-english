@@ -9,11 +9,8 @@ function getAudioContext(): AudioContext | null {
       window.AudioContext ||
       (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
     if (!AudioCtx) return null;
-    if (!audioCtx) {
+    if (!audioCtx || audioCtx.state === 'closed') {
       audioCtx = new AudioCtx();
-    }
-    if (audioCtx.state === 'suspended') {
-      void audioCtx.resume().catch(() => {});
     }
     return audioCtx;
   } catch {
@@ -60,6 +57,14 @@ function playTone(
 
   osc.connect(gain);
   gain.connect(ctx.destination);
+  osc.onended = () => {
+    try {
+      osc.disconnect();
+      gain.disconnect();
+    } catch {
+      // ignore disconnect errors
+    }
+  };
 
   osc.start(now);
   osc.stop(now + duration + 0.02);
@@ -67,6 +72,7 @@ function playTone(
 
 function scheduleFeedbackTones(ctx: AudioContext, isCorrect: boolean): void {
   try {
+    if (ctx.state !== 'running') return;
     if (isCorrect) {
       // Soft, calm two-note ascending chime (C5 -> E5)
       playTone(ctx, 523.25, 0, 0.16, 0.06, 'sine');
