@@ -48,9 +48,12 @@ export async function evaluateMeaningWithAI(
   }
 
   if (!response.ok) {
+    const fallbackMessage =
+      response.status === 404
+        ? 'The grading endpoint (/api/evaluate-meaning) is not available on this deployment.'
+        : 'Could not evaluate your answer right now. Please try again.';
     const message =
-      (data && typeof data.error === 'string' && data.error) ||
-      'Could not evaluate your answer right now. Please try again.';
+      (data && typeof data.error === 'string' && data.error) || fallbackMessage;
     throw new Error(message);
   }
 
